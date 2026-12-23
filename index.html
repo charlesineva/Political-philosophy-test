@@ -1,0 +1,2911 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>政治主义倾向测试平台 · 32种思想坐标与三维度测评</title>
+  <meta name="description" content="基于经济、权力、民生三维度模型与32种真实政治思想谱系构建的静态开源倾向测评平台，支持60题完整版与30题极速版。" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // 配置 Tailwind CSS 主题变量与深色模式（采用 class 策略）
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif'],
+            serif: ['Noto Serif SC', 'Songti SC', 'Georgia', 'serif']
+          },
+          colors: {
+            canvas: {
+              light: '#F7F8FA',
+              card: '#FFFFFF',
+              dark: '#0F1115',
+              darkCard: '#171A21'
+            },
+            econ: {
+              50: '#FFFBEB',
+              100: '#FEF3C7',
+              500: '#D97706',
+              600: '#B45309',
+              400: '#F59E0B'
+            },
+            auth: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              500: '#4F46E5',
+              600: '#4338CA',
+              400: '#818CF8'
+            },
+            cult: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              500: '#0D9488',
+              600: '#0F766E',
+              400: '#2DD4BF'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts（离线或加载缓慢时自动无缝回退至系统字体） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- D3.js v7 用于渲染交互式雷达图与二维政治坐标散点图 -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+
+  <style>
+    /* 轻微网格纸底纹，增强智库/学术刊物质感 */
+    .civic-grid {
+      background-image: linear-gradient(to right, rgba(100, 116, 139, 0.05) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(100, 116, 139, 0.05) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .dark .civic-grid {
+      background-image: linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* 页面切换与题卡平滑入场 */
+    @keyframes slideFade {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in {
+      animation: slideFade 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 隐藏水平滚动条但保留移动端触控滑动 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-canvas-light dark:bg-canvas-dark text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans civic-grid transition-colors duration-300 overflow-x-hidden">
+
+  <!-- 顶部吸顶导航栏 -->
+  <header class="sticky top-0 z-40 bg-white/85 dark:bg-canvas-dark/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- 品牌标识 -->
+      <button id="navHomeBtn" type="button" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <span class="w-9 h-9 rounded-xl bg-slate-900 dark:bg-indigo-500 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <!-- 内联 SVG 三维坐标徽记 -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+            <line x1="12" y1="22" x2="12" y2="12"></line>
+            <line x1="21" y1="7" x2="12" y2="12"></line>
+            <line x1="3" y1="7" x2="12" y2="12"></line>
+          </svg>
+        </span>
+        <div>
+          <div class="font-serif font-bold text-sm sm:text-base tracking-tight leading-tight">政治光谱 · 三维坐标</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">32 种思想谱系 · 透明矢量距离测评</div>
+        </div>
+      </button>
+
+      <!-- 中右部快捷视图导航 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="navEncyclopediaBtn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          32 主义库
+        </button>
+        <button id="navMethodologyBtn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          理论与算法
+        </button>
+        <span id="headerProgressChip" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 tabular-nums border border-slate-200 dark:border-slate-700">
+          0/60
+        </span>
+        <button id="themeToggleBtn" type="button" aria-label="切换深浅色主题" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+          <svg id="sunIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 答题模式顶部细进度条 -->
+    <div id="topProgressWrap" class="hidden w-full h-1 bg-slate-200/80 dark:bg-slate-800">
+      <div id="topProgressBar" class="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300" style="width: 0%;"></div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+    <!-- ==================== 视图一：首页与版本选择 ==================== -->
+    <section id="introView" class="space-y-8 animate-in">
+      <!-- 英雄主卡片 -->
+      <div class="relative overflow-hidden rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 sm:p-10 md:p-12">
+        <!-- 装饰性三轴坐标 SVG -->
+        <svg class="pointer-events-none select-none absolute -right-10 -bottom-10 w-64 h-64 sm:w-80 sm:h-80 text-slate-200/80 dark:text-slate-800/80" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="1.2">
+          <circle cx="100" cy="100" r="82" stroke-dasharray="4 5"/>
+          <circle cx="100" cy="100" r="54"/>
+          <circle cx="100" cy="100" r="26" stroke-dasharray="2 3"/>
+          <line x1="100" y1="8" x2="100" y2="192"/>
+          <line x1="8" y1="100" x2="192" y2="100"/>
+          <line x1="35" y1="35" x2="165" y2="165" stroke-dasharray="3 4"/>
+        </svg>
+
+        <div class="relative z-10 max-w-3xl space-y-5">
+          <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+            <span class="px-2.5 py-1 rounded-full bg-slate-900 text-white dark:bg-indigo-500/20 dark:text-indigo-300 border border-transparent dark:border-indigo-500/30">学术型测量模型</span>
+            <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">零随机 · 完全可复现公式</span>
+            <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">本地计算 · 保护隐私</span>
+          </div>
+
+          <h1 class="font-serif text-3xl sm:text-4xl md:text-[2.65rem] font-bold leading-snug tracking-tight">
+            在经济秩序、公共权力与社会文化之间，<br class="hidden sm:block" />定位你的真实思想坐标。
+          </h1>
+
+          <p class="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
+            本平台摒弃简单的“左/右”贴标签方式，采用<strong>经济、权力、民生</strong>三维度标准化评分体系，并通过严谨的<strong>三维欧几里得距离算法</strong>，测算你的政策偏好与 <strong>32 种具真实思想渊源的政治主义</strong>之间的理论相似程度。情景题均提供独立的<strong>「视情况而定」</strong>条件性选项，不强行扭曲你的中间立场。
+          </p>
+
+          <!-- 本地进度续答提示栏 -->
+          <div id="resumeBanner" class="hidden rounded-2xl p-4 bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+              检测到上次未完成的 <strong id="resumeModeLabel">完整版</strong> 答题进度（已作答 <strong id="resumeCount" class="tabular-nums">0</strong> 题）。
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="resumeBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white transition-colors">继续作答</button>
+              <button id="discardSaveBtn" type="button" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors">清除记录</button>
+            </div>
+          </div>
+
+          <!-- 双版本入口按钮 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <button id="startFullBtn" type="button" class="group text-left p-5 sm:p-6 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white shadow-md hover:shadow-lg transition-all active:scale-[0.99]">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15">完整精测 · 推荐</span>
+                <svg class="w-5 h-5 group-hover:translate-x-1 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              </div>
+              <div class="font-serif text-xl sm:text-2xl font-bold">完整版 · 60 题</div>
+              <p class="text-xs sm:text-[13px] text-slate-300 dark:text-indigo-100 mt-1.5 leading-relaxed">
+                每轴 20 题（10 道正反平衡态度题 + 10 道政策情景题），约 12–16 分钟，显著降低偶然误差并提高匹配精度。
+              </p>
+            </button>
+
+            <button id="startQuickBtn" type="button" class="group text-left p-5 sm:p-6 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 border border-slate-300/80 dark:border-slate-700 text-slate-900 dark:text-slate-100 transition-all active:scale-[0.99]">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300">高区分度 · 快速定位</span>
+                <svg class="w-5 h-5 text-slate-500 dark:text-slate-300 group-hover:translate-x-1 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              </div>
+              <div class="font-serif text-xl sm:text-2xl font-bold">极速版 · 30 题</div>
+              <p class="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                每轴精选 10 道核心题（5 道态度题采用 3:2 / 2:3 / 3:2 轮换平衡 + 5 道高区分情景题），约 6–8 分钟；测完可一键无缝补齐 60 题。
+              </p>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 三条政治轴定义卡片 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-2xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 p-5 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-econ-500"></span>
+            <h2 class="font-serif text-base font-bold text-slate-900 dark:text-slate-100">经济轴 · Economic</h2>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            考察市场自由与政府干预、私有制与公有制、财富分配与经济平等、企业自主与监管以及社会福利与财政责任之间的权衡。
+          </p>
+          <div class="text-[11px] font-medium text-econ-600 dark:text-econ-400 pt-1">
+            -100 公有/再分配/统筹 ↔ +100 市场/私有/竞争
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 p-5 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-auth-500"></span>
+            <h2 class="font-serif text-base font-bold text-slate-900 dark:text-slate-100">权力轴 · Governance</h2>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            考察个人自由与国家能力、权力分散与集中、制度制衡、公共秩序与个人权利以及民主参与与决策效率的制度安排。
+          </p>
+          <div class="text-[11px] font-medium text-auth-600 dark:text-auth-400 pt-1">
+            -100 分权/个人自由/自治 ↔ +100 集中/秩序/效率
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 p-5 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cult-500"></span>
+            <h2 class="font-serif text-base font-bold text-slate-900 dark:text-slate-100">民生轴 · Social &amp; Culture</h2>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            考察传统延续与文化变革、个人生活方式与社会规范、文化多元与共同认同、公共照料分工以及社会进步与传统价值之间的取向。
+          </p>
+          <div class="text-[11px] font-medium text-cult-600 dark:text-cult-400 pt-1">
+            -100 多元/变革/个人自主 ↔ +100 传统/规范/共同体
+          </div>
+        </div>
+      </div>
+
+      <!-- 设计与免责说明栏 -->
+      <div class="rounded-2xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-xs font-semibold text-slate-700 dark:text-slate-200">学术中立与使用说明</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            所有题目避免针对特定国家、政党或政治人物，不预设任何立场更“先进”或更“正确”。结果百分比反映<strong>理论向量相似程度</strong>，而非政治身份概率。
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="introOpenEncycBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-400 transition-colors">
+            浏览 32 种主义
+          </button>
+          <button id="introOpenMethodBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-400 transition-colors">
+            核验评分公式
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图二：单题交互作答界面 ==================== -->
+    <section id="quizView" class="hidden space-y-5">
+      <!-- 顶部题号与维度提示栏 -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="qAxisBadge" class="px-2.5 py-1 rounded-lg font-semibold border">经济轴</span>
+            <span id="qTypeBadge" class="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs">态度量表</span>
+            <span id="qPolarityBadge" class="hidden sm:inline-block px-2 py-0.5 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800/70 text-slate-400"></span>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="text-slate-500 dark:text-slate-400 tabular-nums text-xs sm:text-sm">
+              已答 <strong id="answeredCount" class="text-slate-900 dark:text-slate-100">0</strong> / <span id="totalCount">60</span>
+            </span>
+            <button id="openPreReviewTopBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-200/70 hover:bg-slate-300/70 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+              答题卡
+            </button>
+          </div>
+        </div>
+
+        <!-- 可横向滑动的题号指示胶囊 -->
+        <div id="questionDotsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1"></div>
+      </div>
+
+      <!-- 主题目卡片 -->
+      <div id="questionCard" class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-8 md:p-10 min-h-[370px] flex flex-col justify-between gap-6">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="qNumberText" class="text-xs font-bold tracking-widest text-slate-400 dark:text-slate-500 uppercase tabular-nums">QUESTION 01 / 60</span>
+            <span id="qShortcutHint" class="text-[11px] text-slate-400 hidden sm:inline">快捷键：1–5 或 A–E 作答 · ←/→ 翻页</span>
+          </div>
+          <div id="qScenarioContext" class="hidden text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider"></div>
+          <h2 id="qTitleText" class="font-serif text-lg sm:text-2xl font-bold leading-relaxed text-slate-900 dark:text-slate-50"></h2>
+        </div>
+
+        <!-- 选项区域（动态渲染五级量表或 A-E 情景题） -->
+        <div id="optionsContainer" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 内联提示条（如未答完拦截） -->
+      <div id="quizInlineAlert" class="hidden rounded-2xl px-4 py-3 text-xs sm:text-sm bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 flex items-center justify-between gap-3">
+        <span id="quizInlineAlertText">还有题目未作答。</span>
+        <button id="jumpUnansweredBtn" type="button" class="font-semibold underline shrink-0">前往查看</button>
+      </div>
+
+      <!-- 底部操作栏 -->
+      <div class="flex items-center justify-between gap-3">
+        <button id="prevBtn" type="button" class="px-4 sm:px-5 py-3 rounded-2xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          <span>上一题</span>
+        </button>
+
+        <button id="savePauseBtn" type="button" class="px-3 py-2 rounded-xl text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors">
+          暂存返回首页
+        </button>
+
+        <button id="nextBtn" type="button" class="px-5 sm:px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-sm font-medium flex items-center gap-1.5 shadow-sm transition-all">
+          <span id="nextBtnText">下一题</span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 视图三：提交前答题检查总览 ==================== -->
+    <section id="preSubmitView" class="hidden space-y-5 animate-in">
+      <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-8 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="font-serif text-xl sm:text-2xl font-bold">提交前答案检查</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              可按维度或状态筛选，点击任意题卡直接跳回修改；确认全部作答完成后即可生成完整测评报告。
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="backToQuizFromReviewBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
+              返回答题
+            </button>
+            <button id="confirmSubmitBtn" type="button" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white shadow-sm transition-colors">
+              提交生成报告
+            </button>
+          </div>
+        </div>
+
+        <!-- 状态汇总与筛选按钮 -->
+        <div id="preReviewStats" class="flex flex-wrap items-center gap-2 text-xs"></div>
+        <div id="preReviewFilters" class="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-3"></div>
+
+        <!-- 检查列表 -->
+        <div id="preReviewList" class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[560px] overflow-y-auto pr-1"></div>
+
+        <div id="preReviewWarning" class="hidden rounded-2xl p-3.5 text-xs sm:text-sm bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图四：深度测评结果报告 ==================== -->
+    <section id="resultView" class="hidden space-y-6 sm:space-y-8 animate-in">
+      <!-- 1. 最高匹配主卡片 -->
+      <div class="relative overflow-hidden rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 sm:p-10 space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+          <div class="space-y-4 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+              <span id="resModeBadge" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">完整版 60 题</span>
+              <span class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">理论向量最高匹配</span>
+              <span id="resCertaintyBadge" class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 tabular-nums">整体确定性 100%</span>
+            </div>
+
+            <div>
+              <h1 id="resPrimaryName" class="font-serif text-3xl sm:text-4xl font-bold tracking-tight">社会自由主义</h1>
+              <p id="resPrimaryEn" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Social Liberalism</p>
+            </div>
+
+            <!-- 如前几名差距很小（<= 3.0%），自动提示相近/复合立场 -->
+            <div id="resTieBanner" class="hidden rounded-2xl p-3.5 bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 text-xs sm:text-sm text-amber-900 dark:text-amber-200 leading-relaxed"></div>
+
+            <p id="resPrimaryCore" class="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed"></p>
+
+            <!-- 核心思想渊源与层级标签 -->
+            <div class="flex flex-wrap gap-2 text-xs">
+              <span id="resPrimaryTier" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
+              <span id="resPrimaryOrigin" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
+            </div>
+          </div>
+
+          <!-- 右侧：匹配指数与用户三维度向量速览 -->
+          <div class="lg:w-72 shrink-0 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <div class="flex items-end justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">理论立场相似度</div>
+                <div id="resPrimaryScore" class="font-serif text-4xl font-bold text-indigo-600 dark:text-indigo-400 tabular-nums mt-0.5">86.4%</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[11px] text-slate-400">三维距离 d</div>
+                <div id="resPrimaryDist" class="text-sm font-semibold text-slate-700 dark:text-slate-300 tabular-nums">47.1</div>
+              </div>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 dark:text-slate-400">经济轴（你的 / 理论）</span>
+                <span id="resVecEcon" class="font-mono font-semibold text-econ-600 dark:text-econ-400 tabular-nums"></span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 dark:text-slate-400">权力轴（你的 / 理论）</span>
+                <span id="resVecAuth" class="font-mono font-semibold text-auth-600 dark:text-auth-400 tabular-nums"></span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 dark:text-slate-400">民生轴（你的 / 理论）</span>
+                <span id="resVecCult" class="font-mono font-semibold text-cult-600 dark:text-cult-400 tabular-nums"></span>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              注：百分比体现你的三维坐标与该主义理论向量的接近程度，并非身份归类概率。
+            </p>
+          </div>
+        </div>
+
+        <!-- 主匹配政治主义的三维立场详情 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-5 border-t border-slate-200 dark:border-slate-800">
+          <div class="rounded-2xl bg-econ-50/60 dark:bg-amber-950/20 border border-econ-100 dark:border-amber-900/40 p-4 space-y-1">
+            <div class="text-xs font-bold text-econ-600 dark:text-econ-400">经济立场</div>
+            <p id="resPrimaryEconText" class="text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed"></p>
+          </div>
+          <div class="rounded-2xl bg-auth-50/60 dark:bg-indigo-950/25 border border-auth-100 dark:border-indigo-900/40 p-4 space-y-1">
+            <div class="text-xs font-bold text-auth-600 dark:text-auth-400">权力与治理立场</div>
+            <p id="resPrimaryAuthText" class="text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed"></p>
+          </div>
+          <div class="rounded-2xl bg-cult-50/60 dark:bg-teal-950/25 border border-cult-100 dark:border-teal-900/40 p-4 space-y-1">
+            <div class="text-xs font-bold text-cult-600 dark:text-cult-400">社会文化立场</div>
+            <p id="resPrimaryCultText" class="text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 三维度得分与文字解释 -->
+      <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 sm:p-8 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h2 class="font-serif text-xl font-bold">三维度标准化得分与解读</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">范围统一为 -100 至 +100；「视情况而定 (E)」仅降低确定性，不将分数强行拉向 0</p>
+          </div>
+          <span id="resECountNote" class="text-xs text-slate-500 dark:text-slate-400 tabular-nums"></span>
+        </div>
+        <div id="axisDetailsContainer" class="grid grid-cols-1 gap-4"></div>
+      </div>
+
+      <!-- 3. 雷达图 + 二维政治坐标图 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 雷达图（支持六极对称展开 / 三轴强度三角切换） -->
+        <div class="lg:col-span-5 rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-7 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-serif text-lg sm:text-xl font-bold">三维度雷达图</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">同时叠绘你的坐标与最高匹配主义理论轮廓</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-medium">
+              <button id="radarModeHexBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">六极展开</button>
+              <button id="radarModeTriBtn" type="button" class="px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">三轴三角</button>
+            </div>
+          </div>
+          <div id="radarChartContainer" class="flex-1 min-h-[280px] flex items-center justify-center"></div>
+          <div class="flex items-center justify-center gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+            <span class="inline-flex items-center gap-1.5"><i class="w-3 h-0.5 bg-indigo-600 dark:bg-indigo-400 inline-block"></i>你的坐标</span>
+            <span class="inline-flex items-center gap-1.5"><i class="w-3 h-0.5 border-t-2 border-dashed border-amber-500 inline-block"></i>最高匹配理论</span>
+          </div>
+        </div>
+
+        <!-- 二维政治坐标散点图 -->
+        <div class="lg:col-span-7 rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-7 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-serif text-lg sm:text-xl font-bold">二维政治坐标投影</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">悬停或点击散点查看对应主义的向量与相似度</p>
+            </div>
+            <div class="inline-flex flex-wrap rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-medium">
+              <button type="button" data-plane="econ-auth" class="plane-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">经济×权力</button>
+              <button type="button" data-plane="econ-cult" class="plane-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">经济×民生</button>
+              <button type="button" data-plane="auth-cult" class="plane-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">权力×民生</button>
+            </div>
+          </div>
+          <div id="scatterChartContainer" class="flex-1 min-h-[295px] flex items-center justify-center"></div>
+          <div id="scatterTooltip" class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 text-center">
+            点击或悬停图上的任意圆点查看主义详情；红色光环标记为你的三维投影位置
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 最接近 Top 3 & 匹配度最低 Bottom 3 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 space-y-4">
+          <div>
+            <h2 class="font-serif text-lg font-bold text-slate-900 dark:text-slate-100">最接近的三种政治主义</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">按三维欧几里得距离由近到远排列</p>
+          </div>
+          <div id="top3Container" class="space-y-3"></div>
+        </div>
+
+        <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 space-y-4">
+          <div>
+            <h2 class="font-serif text-lg font-bold text-slate-900 dark:text-slate-100">匹配度最低的三种政治主义</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">与你当前表达的价值偏好差异最大的理论谱系</p>
+          </div>
+          <div id="bottom3Container" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- 5. 与相近政治主义的理论区别对比 -->
+      <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 sm:p-8 space-y-4">
+        <div>
+          <h2 class="font-serif text-xl font-bold">与相近政治主义的核心区别</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">厘清概念边界，避免把不同层级或不同侧重的思想混为一谈</p>
+        </div>
+        <div id="distinctionContainer" class="space-y-3"></div>
+      </div>
+
+      <!-- 6. 测试者的政治立场特点总结 -->
+      <div class="rounded-3xl bg-slate-900 dark:bg-slate-800 text-slate-100 p-6 sm:p-8 shadow-md border border-slate-800 space-y-4">
+        <div class="text-xs font-semibold uppercase tracking-widest text-indigo-300">综合画像与跨轴分析</div>
+        <h2 class="font-serif text-xl sm:text-2xl font-bold">你的政治立场特点总结</h2>
+        <div id="profileSummaryContainer" class="space-y-3 text-sm text-slate-300 leading-relaxed"></div>
+      </div>
+
+      <!-- 7. 32 种政治主义完整匹配排行榜 -->
+      <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-8 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif text-xl font-bold">32 种政治主义完整匹配排行榜</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">按匹配百分比从高到低排列；点击任意条目展开完整理论档案与区别辨析</p>
+          </div>
+          <input id="rankingSearchInput" type="search" placeholder="筛选名称或英文..." class="px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 w-full sm:w-52" />
+        </div>
+        <div id="ranking32Container" class="space-y-2"></div>
+      </div>
+
+      <!-- 8. 底部操作区 -->
+      <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-wrap items-center justify-center sm:justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button id="copyReportBtn" type="button" class="px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-sm font-medium flex items-center gap-2 shadow-sm transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>复制完整测评报告</span>
+          </button>
+          <button id="editAnswersFromResultBtn" type="button" class="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm font-medium transition-colors">
+            回看 / 修改答案
+          </button>
+          <button id="upgradeToFullBtn" type="button" class="hidden px-4 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-sm font-medium transition-colors">
+            保留已答，补齐完整版 60 题
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="retakeBtn" type="button" class="px-4 py-3 rounded-2xl text-sm text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-colors">
+            重新测试
+          </button>
+          <div id="retakeConfirmBox" class="hidden items-center gap-2 px-3 py-1.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60">
+            <span class="text-xs text-rose-800 dark:text-rose-200">清空并重测？</span>
+            <button id="retakeConfirmYes" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-medium">确认</button>
+            <button id="retakeConfirmNo" type="button" class="px-2.5 py-1 rounded-lg text-rose-700 dark:text-rose-300 text-xs">取消</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图五：32 种政治主义分类百科 ==================== -->
+    <section id="encyclopediaView" class="hidden space-y-6 animate-in">
+      <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200 dark:border-slate-800 shadow-sm p-6 sm:p-8 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="font-serif text-2xl font-bold">32 种政治主义分类体系与三维向量</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              覆盖自由主义、社会民主与左翼、保守与社群、国家与治理学派，完整公开经济/权力/民生坐标及理论区别。
+            </p>
+          </div>
+          <button id="encycBackBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 shrink-0 transition-colors">
+            返回上一页
+          </button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input id="encycSearchInput" type="search" placeholder="搜索中文名、英文名、思想渊源..." class="flex-1 px-4 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+          <select id="encycGroupFilter" class="px-4 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+            <option value="all">全部谱系分组（32）</option>
+            <option value="market_lib">自由主义与市场派（8）</option>
+            <option value="left_eco">左翼、社会民主与生态派（11）</option>
+            <option value="cons_comm">保守、社群与共和派（8）</option>
+            <option value="state_gov">国家能力与治理学派（5）</option>
+          </select>
+        </div>
+        <div id="encycList" class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图六：理论框架、向量校验与评分透明页 ==================== -->
+    <section id="methodologyView" class="hidden space-y-6 animate-in">
+      <div class="rounded-3xl bg-white dark:bg-canvas-darkCard border border-slate-200 dark:border-slate-800 shadow-sm p-6 sm:p-8 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="font-serif text-2xl font-bold">理论框架、算法透明与质量审计</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">本页实时读取网页内置数据运行校验，无任何隐藏权重或随机因子。</p>
+          </div>
+          <button id="methodBackBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 shrink-0 transition-colors">
+            返回上一页
+          </button>
+        </div>
+
+        <!-- 运行时自动审计仪表盘 -->
+        <div id="liveAuditCards" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+
+        <!-- 数学公式说明 -->
+        <div class="space-y-4 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <h2 class="font-serif text-base font-bold text-slate-900 dark:text-white">1. 态度题与情景题计分映射</h2>
+            <p><strong>态度题（五级量表）：</strong>非常同意 = +2、同意 = +1、中立 = 0、不同意 = -1、非常不同意 = -2。正向题（<code class="font-mono">polarity = +1</code>）得分乘以 +1；反向题（<code class="font-mono">polarity = -1</code>）得分乘以 -1，防止单纯迎合倾向造成偏移。所有反向题均为独立正面表述，而非机械加“不”。</p>
+            <p><strong>情景题（A–E）：</strong>选项 A–D 均在题库中预先设定对应轴向分值（范围属于 <code class="font-mono">[-2, +2]</code>，且排列顺序打散）；选项 <strong>E「视情况而定」</strong>不赋予任何政治倾向分，也不计入方向分母，仅将该轴确定性系数相应下调。</p>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <h2 class="font-serif text-base font-bold text-slate-900 dark:text-white">2. 三维度标准化与确定性公式</h2>
+            <p class="font-mono text-xs bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700 overflow-x-auto">
+              AxisScore = ( Σ s_i / Σ max_i ) × 100   ∈ [-100, +100]（仅统计非 E 回答，max_i = 2）<br />
+              AxisCertainty = ( Σ max_i / (2 × N_axis) ) × 100   ∈ [0%, 100%]
+            </p>
+            <p>若某一轴全部题目均选择「视情况而定 (E)」，则 <code class="font-mono">AxisScore = 0</code> 且 <code class="font-mono">AxisCertainty = 0%</code>，结果页将如实标注条件性回答比例过高。</p>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <h2 class="font-serif text-base font-bold text-slate-900 dark:text-white">3. 32 种政治主义向量距离与匹配度归一化</h2>
+            <p class="font-mono text-xs bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700 overflow-x-auto">
+              d(U, I) = √[ (u_e - i_e)² + (u_a - i_a)² + (u_c - i_c)² ]<br />
+              D_max   = √( 200² + 200² + 200² ) = 200√3 ≈ 346.41<br />
+              Match%  = max( 0, (1 - d(U, I) / D_max) × 100 )
+            </p>
+            <p>该匹配度反映三维空间中理论坐标的几何相似程度（距离为 0 时为 100%，完全对角两端时为 0%）。当前最高分与次高分相差 ≤ 3.0% 时，系统主动展示复合/相近提示，不强行给出唯一结论。</p>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <h2 class="font-serif text-base font-bold text-slate-900 dark:text-white">4. 理论层级区分说明</h2>
+            <p>32 种条目在政治学中并非完全同构（部分属于经典意识形态传统，部分属于政治经济制度取向或现代治理与政策流派）。百科与结果卡片均明确标注每项的「理论层级」，并说明其与邻近概念的边界差异。</p>
+          </div>
+        </div>
+
+        <!-- 实时向量重叠检验表 -->
+        <div class="space-y-2">
+          <h2 class="font-serif text-base font-bold">32 种向量间距与题库平衡审计摘要</h2>
+          <div id="vectorAuditTable" class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-8 pt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
+    纯静态单文件架构 · 可直接部署至 GitHub Pages · 数据仅存于本机浏览器 localStorage，不上传任何服务器
+  </footer>
+
+  <!-- 悬浮 Toast 提醒（严格替代 alert/confirm） -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-medium shadow-xl max-w-[90vw] text-center"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 政治主义倾向测试平台 · 核心数据与计算引擎
+     * 严格遵守：无随机结果、无硬编码映射、正反平衡、E选项独立条件性处理
+     * ============================================================================
+     */
+
+    // ---------------- 一、三维度元数据 ----------------
+    const AXES_META = {
+      econ: {
+        id: 'econ', name: '经济轴', en: 'Economic Axis',
+        negLabel: '公有 / 再分配 / 规划调节',
+        posLabel: '自由市场 / 私有 / 竞争',
+        colorLight: '#B45309', colorDark: '#F59E0B',
+        badgeClass: 'bg-econ-50 dark:bg-amber-950/50 text-econ-600 dark:text-econ-400 border-econ-100 dark:border-amber-900/50'
+      },
+      auth: {
+        id: 'auth', name: '权力轴', en: 'Governance Axis',
+        negLabel: '分权制衡 / 个人自由 / 自治',
+        posLabel: '集中统筹 / 公共秩序 / 效率',
+        colorLight: '#4338CA', colorDark: '#818CF8',
+        badgeClass: 'bg-auth-50 dark:bg-indigo-950/50 text-auth-600 dark:text-auth-400 border-auth-100 dark:border-indigo-900/50'
+      },
+      cult: {
+        id: 'cult', name: '民生轴', en: 'Social & Cultural Axis',
+        negLabel: '多元包容 / 革新 / 个人自主',
+        posLabel: '传统延续 / 规范 / 共同体',
+        colorLight: '#0F766E', colorDark: '#2DD4BF',
+        badgeClass: 'bg-cult-50 dark:bg-teal-950/50 text-cult-600 dark:text-cult-400 border-cult-100 dark:border-teal-900/50'
+      }
+    };
+
+    const GROUP_NAMES = {
+      market_lib: '自由主义与市场派',
+      left_eco: '左翼、社会民主与生态派',
+      cons_comm: '保守、社群与共和派',
+      state_gov: '国家能力与治理学派'
+    };
+
+    // 五级态度量表统一标签（映射数值 -2 到 +2）
+    const LIKERT_SCALE = [
+      { value: 2,  label: '非常同意', short: '非常同意' },
+      { value: 1,  label: '同意',     short: '同意' },
+      { value: 0,  label: '中立',     short: '中立' },
+      { value: -1, label: '不同意',   short: '不同意' },
+      { value: -2, label: '非常不同意', short: '非常不同意' }
+    ];
+
+    // ---------------- 二、32 种真实政治主义分类体系与三维度向量 ----------------
+    // 向量顺序：[经济轴 econ, 权力轴 auth, 民生轴 cult]，均落在 [-100, +100]
+    // 所有任意两组向量间欧几里得距离均 > 31，确保理论界限清晰无重叠
+    const IDEOLOGIES = [
+      // === A. 自由主义与市场派 (8) ===
+      {
+        id: 'classical_liberalism', group: 'market_lib',
+        name: '古典自由主义', en: 'Classical Liberalism',
+        tier: '经典意识形态传统', origin: '洛克、亚当·斯密、休谟、孟德斯鸠',
+        vector: [65, -50, -25],
+        core: '以个人自然权利、有限宪政政府、法治原则与自由市场为核心，强调通过权力制衡与自愿交换实现社会繁荣。',
+        econPos: '支持私有产权、自由贸易与低干预市场竞争，主张政府仅提供必要的公共基础设施与司法保护。',
+        authPos: '强调宪政限权、分权制衡、言论与人身自由，警惕集中行政权力扩张。',
+        cultPos: '总体尊重个人良知与生活方式选择，对传统与多元保持温和宽容，不强行推行统一文化蓝图。',
+        diff: '与「自由意志主义」相比，古典自由主义认可有限公共服务与宪政基础设施的必要性；与「新自由主义」相比，它更警惕强国家宏观调控和庞大金融监管机构。'
+      },
+      {
+        id: 'libertarianism', group: 'market_lib',
+        name: '自由意志主义', en: 'Libertarianism',
+        tier: '经典意识形态传统', origin: '诺齐克、米塞斯、海耶克部分脉络',
+        vector: [88, -82, -45],
+        core: '将自我所有权与个人免受强制干涉置于最高位置，主张最大限度缩减国家职能至契约与人身保护。',
+        econPos: '高度推崇彻底的自由市场、极低税负、民营化与自愿契约，反对普遍性政府再分配与行业管制。',
+        authPos: '强烈反对国家监控、行政审查与广泛执法扩张，坚持分权与最小限度的守夜人机构。',
+        cultPos: '认为非暴力的私人生活方式、思想表达与社群交往应免于公权力干涉，整体偏向多元宽容。',
+        diff: '与「传统自由意志主义」不同，它不强调传统家庭规范的道德约束；与「自由意志社会主义」根本对立之处在于它坚定捍卫私有资本与市场产权。'
+      },
+      {
+        id: 'paleolibertarianism', group: 'market_lib',
+        name: '传统自由意志主义', en: 'Paleolibertarianism',
+        tier: '现代融合政治思潮', origin: '强调自发传统秩序与小政府自由市场结合的现代学派',
+        vector: [85, -68, 42],
+        core: '将彻底的自由市场和最小国家原则，与重视家庭伦理、民间社团和历史习俗的保守文化观相结合。',
+        econPos: '反对大政府福利、中央调控和高税收，主张依赖私有经济、家庭储蓄与民间慈善处理生计风险。',
+        authPos: '高度警惕中央集权与官僚扩展，主张权限尽量退回地方自治社区与家庭。',
+        cultPos: '在私人自愿前提下推崇传统家庭结构、宗教或社区习俗以及稳健的道德规范。',
+        diff: '与「自由意志主义」相比，它在社会文化层面对传统规范有明确偏好；与「自由保守主义」相比，它更彻底地排斥强国家干预和大型军事或行政机器。'
+      },
+      {
+        id: 'bleeding_heart', group: 'market_lib',
+        name: '关怀自由意志主义', en: 'Bleeding-Heart Libertarianism',
+        tier: '当代政治哲学学派', origin: '约翰·托马西、马特·兹沃林斯基等当代学者',
+        vector: [50, -72, -72],
+        core: '试图融合自由市场效率、个人自治权与对社会弱势群体的实质公平关怀，被称为“新古典自由主义”。',
+        econPos: '信赖市场自由与竞争能最有效地创造财富和机会，但同时关注底层群体的基本生活底线与低门槛流动。',
+        authPos: '坚定捍卫个人权利、低度监管和限权政府，反对官僚父权主义式管控。',
+        cultPos: '高度支持文化多元、个人身份自主与反歧视理念，主张通过开放社会消除历史偏见。',
+        diff: '与「社会自由主义」相比，它更不信任庞大行政再分配机构，更青睐简洁的底线补贴或自愿互助；与「自由意志主义」相比，它把弱势群体的社会正义视作制度合法性考量之一。'
+      },
+      {
+        id: 'neoliberalism', group: 'market_lib',
+        name: '新自由主义', en: 'Neoliberalism',
+        tier: '政治经济制度取向', origin: '芝加哥学派部分政策传统、弗里德曼等',
+        vector: [72, 10, -34],
+        core: '推崇通过市场化机制、去管制、自由贸易与制度化的货币法治框架来最大化资源配置效率与经济增长。',
+        econPos: '主张减税、民营化、开放资本贸易，强调通过市场激励解决公共领域低效问题。',
+        authPos: '并不完全追求无为弱政府，反而支持由独立技术机构与强法治规则保障产权稳定和市场秩序。',
+        cultPos: '对跨境流动、多元消费生活方式与个人职业自由持开放态度，将文化议题视为市场活力的组成部分。',
+        diff: '与「古典自由主义」相比，它更依赖强有力的现代规则机构（如央行、贸易协定）来维护市场；与「秩序自由主义」相比，它对垄断风险和福利缓冲的顾虑相对更少。'
+      },
+      {
+        id: 'ordoliberalism', group: 'market_lib',
+        name: '秩序自由主义', en: 'Ordoliberalism',
+        tier: '政治经济制度取向', origin: '弗莱堡学派、瓦尔特·欧肯、路德维希·艾哈德',
+        vector: [42, 22, 16],
+        core: '认为自由竞争市场并非自然稳固，必须依赖国家制定清晰、公正、反垄断的“秩序框架”并辅以适度社会安全网。',
+        econPos: '支持市场经济与私有制主体，但坚决反对垄断卡特尔，主张稳健财政与适度社会市场保障。',
+        authPos: '认可强法治政府在建立规则、维护稳定货币和反垄断监管方面的正当职能。',
+        cultPos: '秉持务实稳健态度，兼顾家庭社区稳定与现代市民社会秩序，变革节奏相对克制。',
+        diff: '与「新自由主义」相比，它更强调反垄断监管与社会安全网的共生；与「社会民主主义」相比，它仍优先倚重市场机制而非大规模再分配和公共所有权。'
+      },
+      {
+        id: 'fiscal_conservatism', group: 'market_lib',
+        name: '财政保守主义', en: 'Fiscal Conservatism',
+        tier: '公共政策与治理取向', origin: '古典预算纪律传统及现代稳健财政治理思想',
+        vector: [75, 28, 32],
+        core: '把收支平衡、低公共债务、控制行政冗余支出与可预期的税制视为国家长期稳健运行的基础。',
+        econPos: '强烈反对赤字扩张和不断膨胀的福利承诺，主张精简预算、降低企业及个人税负并鼓励私人储蓄。',
+        authPos: '支持维护法治、合同执行与稳定的公共安全框架，并不排斥必要的规则权威。',
+        cultPos: '在生活方式与制度变革上偏向审慎保守，看重代际财政责任和长期信用积累。',
+        diff: '注意其理论层级偏重财政与政策维度：与「自由保守主义」相比，它在文化议题上的介入较轻、更集中于预算与税负；与「传统保守主义」相比，它对市场竞争和资本效率更敏感。'
+      },
+      {
+        id: 'georgism', group: 'market_lib',
+        name: '乔治主义', en: 'Georgism',
+        tier: '经典政治经济思潮', origin: '亨利·乔治《进步与贫困》',
+        vector: [25, -48, -22],
+        core: '主张劳动与资本创造的财富完全归个人所有，但土地和不可再生自然资源的稀缺地租应归全体社会共享。',
+        econPos: '推崇自由商品贸易与取消劳动/企业税，转而征收单一或高比例土地价值税（LVT）并用于公共分红或基建。',
+        authPos: '偏好限权政府与透明简化的税收治理，反对复杂的官僚审批与寻租。',
+        cultPos: '对城市更新、人口流动与多元生活方式持开放务实态度，聚焦消除土地垄断带来的生活成本压迫。',
+        diff: '与「古典自由主义」的区别在于明确将土地等自然禀赋排除出完全私有收益；与「社会民主主义」的区别在于反对高额所得税与普遍国有化。'
+      },
+
+      // === B. 左翼、社会民主与生态派 (11) ===
+      {
+        id: 'social_liberalism', group: 'left_eco',
+        name: '社会自由主义', en: 'Social Liberalism',
+        tier: '经典意识形态传统', origin: '约翰·密尔后期、T.H.格林、凯恩斯、约翰·罗尔斯',
+        vector: [-12, -35, -52],
+        core: '认为真正的“积极自由”不仅是不受政府干涉，还需要公共教育、医疗与社会保障为每个人提供实现潜能的起点。',
+        econPos: '接受市场经济作为效率引擎，但主张累进税收、适度监管与普遍公共服务以弥补市场失灵。',
+        authPos: '坚定维护言论自由、司法独立、个人隐私与制度制衡，防范公权力越界。',
+        cultPos: '强调机会公平、反歧视与文化多元，支持个人在不伤害他人的前提下自由选择生活方式。',
+        diff: '与「社会民主主义」相比，它对市场和私有产权的信赖度更高、较少强调阶级与工会主导；与「古典自由主义」相比，它更认可积极公共福利对保障实质自由的作用。'
+      },
+      {
+        id: 'social_democracy', group: 'left_eco',
+        name: '社会民主主义', en: 'Social Democracy',
+        tier: '经典意识形态传统', origin: '爱德华·伯恩施坦、卡尔·波兰尼及现代北欧福利传统',
+        vector: [-40, -10, -45],
+        core: '在宪政民主与混合经济框架内，通过强有力的再分配、公共服务体系与劳资协商制度缓和资本不平等。',
+        econPos: '保留私营企业与市场创新，但依托高累进税、普遍医保/教育、强劳动保护及集体谈判实现经济公平。',
+        authPos: '支持民主参与、法治制衡与透明治理，同时赋予福利行政部门必要的公共协调能力。',
+        cultPos: '倡导社会团结、性别与机会平等、包容多元生活，兼顾公共托老育儿体系。',
+        diff: '与「民主社会主义」相比，它寻求的是“调节与驯化市场”而非从根本上取代资本所有制；与「第三条道路」相比，它对再分配和公共保障的力度明显更强。'
+      },
+      {
+        id: 'democratic_socialism', group: 'left_eco',
+        name: '民主社会主义', en: 'Democratic Socialism',
+        tier: '经典意识形态传统', origin: '欧洲反威权左翼传统、现代民主共治社会主义思想',
+        vector: [-72, -35, -55],
+        core: '主张政治民主必须延伸到经济领域，通过公有制、合作社与民主监督逐步取代少数资本掌控的生产结构。',
+        econPos: '提倡关键产业社会所有、广泛劳工参与决策、大幅压缩财富差距并全面去商品化基本民生服务。',
+        authPos: '坚决反对一党集中与官僚压制，主张多方制衡、透明问责与活跃的基层民主参与。',
+        cultPos: '支持文化平权、反排斥与弱势群体赋权，强调合作与公共关怀取代过度竞争文化。',
+        diff: '与「集中计划社会主义」根本不同在于它绝不接受以牺牲个人自由和政治制衡为代价换取规划效率；与「社会民主主义」的区别在于其目标指向所有权结构本身而非仅止于再分配。'
+      },
+      {
+        id: 'libertarian_socialism', group: 'left_eco',
+        name: '自由意志社会主义', en: 'Libertarian Socialism',
+        tier: '经典意识形态传统', origin: '基层自治社会主义与去中心化左翼传统',
+        vector: [-85, -85, -75],
+        core: '同时批判集中化的国家机器与私人资本垄断，主张以自由联合的基层社区和劳动者自治替代等级统治。',
+        econPos: '倡导生产资料由社区与合作社直接共享，反对雇佣剥削与商业垄断，强调按需互助分配。',
+        authPos: '极度推崇权力去中心化、直接民主协商与反对层级官僚监控，强调自治与自愿结社。',
+        cultPos: '高度追求个人解放、多元共处与打破传统等级规范，鼓励开放平等的日常交往关系。',
+        diff: '与「自由意志主义」名称相近却经济立场截然相反（前者反私人资本垄断，后者反公共再分配）；与「民主社会主义」相比，它更怀疑传统中央议会和国家级行政部门的作用。'
+      },
+      {
+        id: 'syndicalism', group: 'left_eco',
+        name: '工团主义', en: 'Syndicalism',
+        tier: '历史性劳动组织思潮', origin: '19–20世纪产业工会自治与劳动者自我管理思想',
+        vector: [-78, -62, -25],
+        core: '主张以产业工会和行业联合会作为经济组织与公共协调的核心主体，实现劳动者对工作场所的直接管理。',
+        econPos: '反对大资本垄断与官僚国营企业双重模式，倡导行业合作管理、收益公平分配和工作安全保障。',
+        authPos: '倾向自下而上的联邦式协调架构，避免自上而下的高度集中行政指令。',
+        cultPos: '突出劳动尊严、职业共同体互助与务实平等，对纯精英化或过度个体原子化的生活保持距离。',
+        diff: '与「自由意志社会主义」相比，它更聚焦于产业工会与生产车间的组织载体，文化变革诉求相对温和务实；与「市场社会主义」相比，它对市场竞争和国家宏观统筹持更多保留。'
+      },
+      {
+        id: 'mutualism', group: 'left_eco',
+        name: '互助主义', en: 'Mutualism',
+        tier: '经典政治经济思潮', origin: '皮埃尔-约瑟夫·蒲鲁东',
+        vector: [-28, -75, -8],
+        core: '设想由独立小生产者、匠人与员工合作社组成的无垄断互助市场，通过互助信贷与平等契约消除不劳而获的租金。',
+        econPos: '认可自由交换与自主劳动，但反对巨型企业垄断和食利性金融剥削，倡导合作所有与互助银行。',
+        authPos: '强调去中心化的地方自治和自愿联邦契约，尽量减少官僚干预与强制行政权。',
+        cultPos: '对传统手艺社区感与自主创新生活方式持相对平衡的包容态度。',
+        diff: '与「自由意志社会主义」相比，它保留市场交换与价格机制；与「分配主义」相比，它对传统家庭伦理和宗教文化根基的依赖较弱，更反感国家权威。'
+      },
+      {
+        id: 'market_socialism', group: 'left_eco',
+        name: '市场社会主义', en: 'Market Socialism',
+        tier: '政治经济制度取向', origin: '奥斯卡·兰格、大卫·施韦卡特、约翰·罗默等',
+        vector: [-55, 15, -15],
+        core: '把公有或合作社所有的资本结构与竞争性市场定价机制结合起来，试图兼得社会公平与信息配置效率。',
+        econPos: '强调关键资本收益回归社会分红或员工共有，但保留消费品、服务业与创新领域的市场竞争信号。',
+        authPos: '维持依法监管与投资引导的公共机构能力，反对过度盲目的行政配额也警惕无序放任。',
+        cultPos: '以理性务实为底色，兼顾社会保障公平与现代都市的多元包容氛围。',
+        diff: '与「集中计划社会主义」核心区别在于保留真实的市场价格机制和竞争反馈；与「社会民主主义」的区别在于更注重资本所有权本身的社会化共享。'
+      },
+      {
+        id: 'eco_socialism', group: 'left_eco',
+        name: '生态社会主义', en: 'Eco-Socialism',
+        tier: '当代复合意识形态', origin: '融合生态极限理论与反资本消费主义的现代学派',
+        vector: [-72, 18, -82],
+        core: '认为无限追求经济增长的资本逻辑与地球生态承载力根本冲突，主张以公共生态规划重塑生产与生活方式。',
+        econPos: '反对高消耗、高污染与过度商品化，支持对能源、交通与生态资源实施强力公共规划与公平配给。',
+        authPos: '强调生态红线需要具备跨区域执行力的协调机构与公众监督机制，防范短视商业利益。',
+        cultPos: '推崇低碳简约、反消费主义、代际正义、性别平等与与自然共生的文化变革。',
+        diff: '与「生态政治主义（绿党思想）」相比，它对现行市场体系的制度改造诉求更加彻底，并接受更高程度的宏观规划；与「民主社会主义」相比，它将生态承载极限而非单纯物质增长放在核心。'
+      },
+      {
+        id: 'green_politics', group: 'left_eco',
+        name: '生态政治主义（绿党思想）', en: 'Green Politics / Ecologism',
+        tier: '现代价值意识形态', origin: '20世纪后期生态运动与可持续发展理论',
+        vector: [-28, -48, -88],
+        core: '以生态可持续性、非暴力、基层民主与社会包容为四大支柱，在现实制度内推动绿色转型与生活方式革新。',
+        econPos: '支持混合经济下的环境税、绿色补贴与循环经济，重点约束高碳高污染行业而非全面取消市场。',
+        authPos: '偏爱透明分权、公民协商、地方环保自治与跨社区合作，警惕封闭集权。',
+        cultPos: '高度重视多元文化、弱势平权、动物保护、心理福祉与突破单一工业化成功观。',
+        diff: '与「生态社会主义」相比，它更务实灵活、保留绿色市场创新空间并更偏分权；与「现代进步主义」相比，它把自然生态界限视为压倒增长与科技效率的第一前提。'
+      },
+      {
+        id: 'progressivism', group: 'left_eco',
+        name: '现代进步主义', en: 'Modern Progressivism',
+        tier: '当代政策与价值思潮', origin: '20世纪初社会改良传统与当代平权治理思想',
+        vector: [-20, 22, -78],
+        core: '信赖通过积极的公共政策、科学与教育改革以及制度纠偏，主动消除结构性不公并推进现代社会进步。',
+        econPos: '保留受监管的市场活力，同时强化消费者保护、科技平台治理、累进税与针对弱势群体的公共投资。',
+        authPos: '认可具备执行力的公共监管机构在环保、平权保护与公共卫生领域发挥积极引导作用。',
+        cultPos: '强烈倡导多元包容、更新陈旧社会成见、保障新兴生活方式与重构历史叙事视野。',
+        diff: '与「社会自由主义」相比，它更愿意借助积极行政力量推动文化与结构改革，对“自由放任中立”持更多怀疑；与「生态社会主义」相比，它仍在市场创新框架内推进改良。'
+      },
+      {
+        id: 'left_populism', group: 'left_eco',
+        name: '左翼民粹主义', en: 'Left-Wing Populism',
+        tier: '政治动员与治理风格/思潮', origin: '厄内斯托·拉克劳、尚塔尔·墨菲等话语理论',
+        vector: [-62, 48, 22],
+        core: '将政治核心矛盾界定为“普通劳动大众”与“少数经济及既得利益精英”之间，主张以强势再分配捍卫大众福祉。',
+        econPos: '强烈要求对大型跨国资本与金融寡头征税、强化本地就业保护、扩大公共福利并收回关键基础设施。',
+        authPos: '支持强势行政领导力与直接大众授权以迅速打破既得利益僵局，相对不信任冗长的精英协商。',
+        cultPos: '重视普通社区的生活尊严、本地人情归属与稳健民生安全，对脱离现实的先锋话语较审慎。',
+        diff: '理论层级上带有显著“政治动员逻辑”特征：与「社会民主主义」相比，它对精英建制和温和妥协更不信任、行动更集中；与「民族保守主义」相比，其核心分界是经济阶层而非单一文化认同。'
+      },
+
+      // === C. 保守、社群与共和派 (8) ===
+      {
+        id: 'third_way', group: 'cons_comm',
+        name: '第三条道路', en: 'Third Way Centrism',
+        tier: '当代务实政治路线', origin: '安东尼·吉登斯及20世纪末中道社会投资理论',
+        vector: [15, 18, -18],
+        core: '寻求超越传统“大政府福利”与“完全自由放任”的对立，以市场活力创造财富，再以“赋能型”公共投资促进机会公平。',
+        econPos: '保持对企业创新与贸易的友好，强调就业培训、教育投资和公私合作，而非无条件扩大直接现金补贴。',
+        authPos: '注重循证治理、跨党派共识、专业监管与适度公共协调，反对极端僵化。',
+        cultPos: '在保留基本公共秩序与社会凝聚的前提下，温和接纳全球化、多元生活与现代开放观念。',
+        diff: '与「秩序自由主义」相比，它更偏社会投资与文化开放、较少强调传统秩序；与「社会民主主义」相比，它对市场竞争和预算纪律的接受度显著更高。'
+      },
+      {
+        id: 'civic_republicanism', group: 'cons_comm',
+        name: '公民共和主义', en: 'Civic Republicanism',
+        tier: '经典政治哲学传统', origin: '亚里士多德、西塞罗、菲利普·佩蒂特“无支配自由”',
+        vector: [0, -22, 20],
+        core: '强调自由不仅是“不受干涉”，更是“不受任何专断权力支配”；良好政体依赖积极负责、关注公共事务的公民美德。',
+        econPos: '对极端贫富分化保持警惕，因为经济依附会削弱公民独立判断力；立场倾向平衡市场与基本保障。',
+        authPos: '重视法治宪政、多层次权力制衡、公民陪审与公共参与，反对冷漠疏离的官僚统治。',
+        cultPos: '倡导公共荣誉、社区责任、尊重共享传统与共同语言规范，同时允许理性辩论更新共识。',
+        diff: '与「古典自由主义」相比，它更看重积极的公民德性与防止依赖支配关系；与「社群主义」相比，它更强调制度制衡和政治自治而非纯文化习俗归属。'
+      },
+      {
+        id: 'distributism', group: 'cons_comm',
+        name: '分配主义', en: 'Distributism',
+        tier: '政治经济与社会学说', origin: 'G.K.切斯特顿、希莱尔·贝洛克',
+        vector: [-22, -32, 68],
+        core: '主张生产资料与不动产应当尽可能广泛地分散在普通家庭、小商户与本地合作社手中，避免巨型企业与集中国家的双重垄断。',
+        econPos: '既反对大资本高度集中，也反对全面国有化；倡导扶植小农场、家庭工坊、手艺人与员工持股协作社。',
+        authPos: '奉行“辅助性原则”：凡家庭和社区能够自行处理的事务，上级公共权力绝不应越俎代庖。',
+        cultPos: '高度重视传统家庭纽带、邻里熟人社会、宗教或乡土伦理以及有温度的社区生活节奏。',
+        diff: '与「互助主义」相似于去中心小生产理想，但文化上深植传统家庭伦理；与「基督教民主主义」相比，它更强调分散所有权而非依托现代大型福利国家调节。'
+      },
+      {
+        id: 'christian_democracy', group: 'cons_comm',
+        name: '基督教民主主义', en: 'Christian Democracy',
+        tier: '经典意识形态传统', origin: '雅克·马里坦、现代社会市场伦理及欧洲战后和解传统',
+        vector: [-18, 8, 66],
+        core: '以人格尊严、辅助性原则与跨阶层团结为核心，主张在尊重家庭与传统伦理的基础上构建有温度的社会市场经济。',
+        econPos: '支持私有制与社会市场合作，但反对弱肉强食的竞争，强调通过社会伙伴关系和稳健福利照顾弱者。',
+        authPos: '支持法治分权与多层级共治，重视民间社团、慈善机构与地方共同体分担公共职能。',
+        cultPos: '捍卫家庭照料责任、代际敬老传统、社区礼仪与稳定的道德底线，变革倾向审慎温和。',
+        diff: '与「社会民主主义」相比，它在家庭伦理与传统文化延续上明显更加保守；与「温情保守主义」相比，它更依赖社团辅助性原则与制度化的劳资团结。'
+      },
+      {
+        id: 'communitarianism', group: 'cons_comm',
+        name: '社群主义', en: 'Communitarianism',
+        tier: '当代政治哲学学派', origin: '迈克尔·桑德尔、查尔斯·泰勒、阿拉斯代尔·麦金太尔',
+        vector: [-38, 35, 42],
+        core: '批评过度个人主义把人视作孤立原子，主张人的身份与道德判断深植于具体的家庭、社区与共同善之中。',
+        econPos: '强调经济效率不应压倒社区凝聚与公共品格，支持对市场侵蚀公共生活保持限制并重视公平分享。',
+        authPos: '认可公共机构为了维系共同体信任、公共礼仪与互助规范而发挥必要的协调与引导作用。',
+        cultPos: '看重地方文化记忆、相互责任与公共伦理共识，对彻底摆脱一切传统规范的绝对自主观持保留态度。',
+        diff: '与「传统保守主义」相比，它在经济上更愿意推动共享与限制市场扩张、较少偏护固有经济等级；与「公民共和主义」相比，它更强调文化与情感归属的根基性。'
+      },
+      {
+        id: 'paternalistic_conservatism', group: 'cons_comm',
+        name: '温情保守主义（一国保守主义）', en: 'Paternalistic Conservatism',
+        tier: '历史性保守主义支派', origin: '本杰明·狄斯雷利及社会团结保守传统',
+        vector: [2, 35, 55],
+        core: '承认社会自然存在分工与差异，但主张有能力与地位的群体负有保护弱者的道德责任，以此维系全国团结与稳定。',
+        econPos: '支持混合经济和适度福利救济，愿意通过改善居住、卫生与基础就业避免社会撕裂。',
+        authPos: '重视稳健的政府能力、法治秩序与既有制度的权威连续性。',
+        cultPos: '珍视历史传统、礼仪风范与共同体责任，拒绝激进的文化颠覆。',
+        diff: '与「自由保守主义」相比，它对福利保护与行政责任接受度更高、不迷信市场万能；与「基督教民主主义」相比，它更强调自上而下的秩序整合与精英责任感。'
+      },
+      {
+        id: 'traditional_conservatism', group: 'cons_comm',
+        name: '传统保守主义', en: 'Traditional Conservatism',
+        tier: '经典意识形态传统', origin: '埃德蒙·伯克、迈克尔·奥克肖特',
+        vector: [22, 36, 88],
+        core: '对宏大的理性蓝图革命保持深刻怀疑，主张社会是历经数代试错而成的有机生命体，应当尊重历史沉淀并审慎渐进改良。',
+        econPos: '总体尊重私有产权与长期商业积累，但反对盲目追求短视效率而摧毁传统生计、乡村与手艺共同体。',
+        authPos: '重视既有宪制惯例、法治秩序与稳定权威的延续，反对骤然打碎规则体系。',
+        cultPos: '坚决维护家庭伦理、历史典籍、传统节庆仪式与跨代际传承的共同道德准则。',
+        diff: '与「自由保守主义」相比，它把传统文化和有机社区看得远比自由市场扩张更重；与「民族保守主义」相比，它更强调历时性的习俗谦逊与制度节制，而非强势国家权力动员。'
+      },
+      {
+        id: 'liberal_conservatism', group: 'cons_comm',
+        name: '自由保守主义', en: 'Liberal Conservatism',
+        tier: '经典融合意识形态', origin: '将经济自由主义与温和传统保守主义结合的现代主流谱系',
+        vector: [52, 8, 55],
+        core: '融合自由市场的财富创造力与传统家庭、稳健法治的锚定作用，主张在可靠秩序中享受审慎的经济与生活自由。',
+        econPos: '支持私有产权、低税率、鼓励创业与自由贸易，倾向精简而不僵化的社会保障安全网。',
+        authPos: '推崇宪政限权与法治稳定，兼顾基本安全秩序与公民财产权保护。',
+        cultPos: '尊重传统家庭观念与既有礼仪规范，但也接受在不扰乱核心秩序前提下循序适应现代生活。',
+        diff: '与「古典自由主义」相比，它在家庭、文化与伦理上显著更为审慎保守；与「财政保守主义」相比，它更关注文化连续性而非仅仅盯紧预算数字。'
+      },
+
+      // === D. 国家能力与治理学派 (5) ===
+      {
+        id: 'planned_socialism', group: 'state_gov',
+        name: '集中计划社会主义', en: 'Centralized Planned Socialism',
+        tier: '政治经济制度取向', origin: '20世纪宏观公有与中央指令规划经济理论谱系',
+        vector: [-85, 75, -12],
+        core: '主张通过全面公有制与高度集中的宏观规划统筹社会资源，消除市场无序波动与私人资本带来的周期性不平等。',
+        econPos: '核心生产、投资、资源配比与物价协调由统一公共计划部门承担，旨在实现全面就业与基础物资普遍供给。',
+        authPos: '高度强调统一执行力与集中调度效率，以保障跨区域长期战略目标和大型公共工程落实。',
+        cultPos: '倾向于推动现代扫盲、性别就业平等与破除旧有封建等级观念，同时强调整体集体协作意识。',
+        diff: '与「民主社会主义」和「自由意志社会主义」的核心分水岭在于对高度集中行政规划的依赖程度；与「市场社会主义」的区别在于以行政计划而非价格信号为主导。'
+      },
+      {
+        id: 'national_conservatism', group: 'state_gov',
+        name: '民族保守主义', en: 'National Conservatism',
+        tier: '现代意识形态思潮', origin: '强调主权共同体、文化认同与秩序安全的当代保守分支',
+        vector: [32, 78, 88],
+        core: '把共同体主权、统一文化认同、安全秩序与历史延续视为首要目标，对过度无序的全球化流动持审慎态度。',
+        econPos: '原则上保留私有企业与市场竞争，但在涉及核心战略产业、本土就业与贸易安全时支持果断保护干预。',
+        authPos: '主张强有力且高执行力的治理权威来捍卫公共安全、规则一致性与边境及文化边界。',
+        cultPos: '强调核心历史记忆、传统家庭价值观、共同语言与高度凝聚的社会风尚。',
+        diff: '与「传统保守主义」相比，它更倚重强大的国家行政权力与明确的主权边界防御；与「发育型国家主义」相比，它把文化认同和传统价值延续置于经济追赶之上。'
+      },
+      {
+        id: 'developmental_statism', group: 'state_gov',
+        name: '发育型国家主义', en: 'Developmental Statism',
+        tier: '政治经济治理模式', origin: '查尔默斯·约翰逊及现代产业追赶发展理论',
+        vector: [18, 72, 38],
+        core: '由强能力、重长远的行政机构主导产业升级、基础设施与教育投入，同时借重市场竞争检验企业绩效以实现跨越发展。',
+        econPos: '利用战略性产业引导、政策性融资与贸易激励推动经济结构升级，既不放任市场自发滞后也不完全排斥私营活力。',
+        authPos: '重视集中高效的行政统筹与长期规划连续性，强调以稳定秩序换取投资与建设窗口。',
+        cultPos: '崇尚勤奋、教育重视、集体协作与稳健的家庭储蓄伦理，对待社会风尚变动偏向渐进稳妥。',
+        diff: '与「国家资本主义」相比，它更聚焦于阶段性产业培育与长期民生跃升而非单纯国有资本盈利掌控；与「技术官僚主义」相比，它更重视稳定秩序和传统文化凝聚力。'
+      },
+      {
+        id: 'state_capitalism', group: 'state_gov',
+        name: '国家资本主义', en: 'State Capitalism',
+        tier: '政治经济制度取向', origin: '现代混合所有制战略资本治理理论',
+        vector: [48, 76, 8],
+        core: '结合市场化盈利运作与国家战略所有权，通过大型国有/主权基金企业在国内外市场中参与竞争并服务宏观目标。',
+        econPos: '充分使用资本市场、效率考核与利润激励机制，但关键能源、金融与基础设施的控股权牢牢掌握在公共主体手中。',
+        authPos: '高度强调顶层统筹协调、快速资源动员与强大的规则控制能力。',
+        cultPos: '总体呈现务实、现代、以效率和物质成果为导向的特点，对传统或多元符号采取实用化态度。',
+        diff: '与「集中计划社会主义」根本不同在于它高度依赖市场竞争和资本盈利法则；与「新自由主义」的区别在于关键战略资本由国家主导而非彻底私营分散。'
+      },
+      {
+        id: 'technocracy', group: 'state_gov',
+        name: '技术官僚主义', en: 'Technocracy',
+        tier: '治理模式与思想传统', origin: '圣西门早期构想、20世纪科学治理与循证决策学派',
+        vector: [5, 76, -32],
+        core: '主张减少情绪化的政治争论与意识形态内耗，将公共政策与资源配置交由受过严格训练的科学家、工程师与数据专家主导。',
+        econPos: '对私有或公有制本身保持工具性中立，哪个模式在模型评估与实证数据下更优就采用哪个。',
+        authPos: '支持集中高效、高度专业化、基于客观指标的顶层决策体系，以克服民主协商中的短视与僵局。',
+        cultPos: '倾向于理性化、去迷信、拥抱前沿科技与现代都市规范，对僵化传统习俗保持开放更新态度。',
+        diff: '它本质上更侧重“谁应当决策以及如何决策”的治理方法论：与「发育型国家主义」相比，它更崇尚技术理性更新与现代文化；与「第三条道路」相比，它更愿压缩政治博弈而交给专家集中裁决。'
+      }
+    ];
+
+    // ---------------- 三、60 道平衡题目库（30 态度 + 30 情景） ----------------
+    // core: true 表示入选 30 题极速版
+    // 极速版态度题正反比例轮换：econ = 3正:2反, auth = 2正:3反, cult = 3正:2反 (总计 8:7)
+    // 完整版态度题正反比例：每轴严格 5正:5反 (总计 15:15)
+    // 为降低作答疲惫和惯性偏移，题库按轴线和题型均匀交错编排（下方的 QUESTION_ORDER 数组控制呈现顺序）
+    const RAW_QUESTIONS = [
+      // ======= 经济轴 · 态度题 (10: 5+ / 5-) =======
+      {
+        id: 'e_a1', axis: 'econ', type: 'attitude', polarity: 1, core: true,
+        text: '在绝大多数日常消费品领域，让价格随供求自由浮动，比由行政部门统一指导定价更能减少浪费。'
+      },
+      {
+        id: 'e_a2', axis: 'econ', type: 'attitude', polarity: -1, core: true,
+        text: '水电、基础医疗与基础教育等关系生计的领域，应优先由公共部门持有和运营，而非追求商业利润。'
+      },
+      {
+        id: 'e_a3', axis: 'econ', type: 'attitude', polarity: 1, core: true,
+        text: '大幅提高对企业和高收入者的税负，往往会削弱长期投资意愿与创造就业的能力。'
+      },
+      {
+        id: 'e_a4', axis: 'econ', type: 'attitude', polarity: -1, core: true,
+        text: '通过累进税制和遗产税调节财富差距，是维持社会长期稳定与机会公平的必要手段。'
+      },
+      {
+        id: 'e_a5', axis: 'econ', type: 'attitude', polarity: 1, core: false,
+        text: '相比扩展普遍性的公共福利项目，降低税率让个人自主支配收入并购买商业服务更具效率。'
+      },
+      {
+        id: 'e_a6', axis: 'econ', type: 'attitude', polarity: -1, core: false,
+        text: '公共机构应当对大型企业的市场垄断、定价行为和劳动标准实施积极而持续的监管。'
+      },
+      {
+        id: 'e_a7', axis: 'econ', type: 'attitude', polarity: 1, core: true,
+        text: '私有产权得到严格保护，是个人独立发展与社会创新能够持续展开的重要前提。'
+      },
+      {
+        id: 'e_a8', axis: 'econ', type: 'attitude', polarity: -1, core: false,
+        text: '当关键产业遭遇周期性低迷时，公共资金应直接介入统筹协调，以保障就业与供应链稳定。'
+      },
+      {
+        id: 'e_a9', axis: 'econ', type: 'attitude', polarity: 1, core: false,
+        text: '劳资双方的薪酬与工时安排，原则上更适合通过企业与员工之间的自由协商来确定。'
+      },
+      {
+        id: 'e_a10', axis: 'econ', type: 'attitude', polarity: -1, core: false,
+        text: '社会福利体系应当确保每一位居民即便暂时退出劳动力市场，也能维持有尊严的基本生活。'
+      },
+
+      // ======= 经济轴 · 情景题 (10, 5 core) =======
+      {
+        id: 'e_s1', axis: 'econ', type: 'scenario', core: true,
+        context: '经济情景 · 住房保障',
+        text: '一座人口持续流入的城市出现住房供应紧张、租金连续上涨，市政部门面临政策选择。你最倾向于：',
+        options: [
+          { key: 'A', score: 1,  text: '放宽建筑密度与审批限制以鼓励增加供给，同时向符合条件的低收入家庭发放有时限的租房补贴。' },
+          { key: 'B', score: -2, text: '由公共部门大规模建设长期限公租房，并对存量住宅的年度租金涨幅设置法定上限。' },
+          { key: 'C', score: 2,  text: '减少行政审批与租金管制，主要依靠市场价格信号引导私人开发商增加新房供应。' },
+          { key: 'D', score: -1, text: '对多套闲置住房征收累进持有税，并将所得资金专项投入社区合作社住房建设计划。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s2', axis: 'econ', type: 'scenario', core: true,
+        context: '经济情景 · 技术变革',
+        text: '新兴自动化技术大幅提升生产效率，但预计会在未来十年替代部分传统岗位。更合适的应对策略是：',
+        options: [
+          { key: 'A', score: -2, text: '将自动化创造的部分超额收益纳入公共基金，逐步建立覆盖全社会的普遍基本收入保障。' },
+          { key: 'B', score: 2,  text: '尽量不对新技术征税或设限，让市场在迭代中自然淘汰旧岗位并催生新的高价值职业。' },
+          { key: 'C', score: -1, text: '由公共部门资助大规模免费转岗培训，并要求高盈利企业承担相应的员工过渡安置责任。' },
+          { key: 'D', score: 1,  text: '允许企业自主决定技术部署，仅对主动为员工提供再培训的企业给予有限的税收抵扣。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s3', axis: 'econ', type: 'scenario', core: true,
+        context: '经济情景 · 公共出行',
+        text: '某大城市的公共交通系统客流分布不均，连续多年出现运营亏损。以下哪项方案最符合你的偏好：',
+        options: [
+          { key: 'A', score: 1,  text: '引入企业特许经营竞标并由运营方自负盈亏，公共预算仅对偏远必要线路给予定向低额补贴。' },
+          { key: 'B', score: -1, text: '保持公共部门主体运营，同时适当提高商业区停车费与私车附加费来交叉补贴线路。' },
+          { key: 'C', score: 2,  text: '取消普遍性票价补贴并按实际成本浮动收费，让市场淘汰低效线路并鼓励商业拼车替代。' },
+          { key: 'D', score: -2, text: '将公共交通彻底定位为基本公共服务，由一般财政预算全额兜底并推行极低或免费票价。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s4', axis: 'econ', type: 'scenario', core: true,
+        context: '经济情景 · 周期衰退',
+        text: '宏观经济突然陷入严重衰退，失业人数攀升而财政税收明显下降。你认为政策重心应当放在：',
+        options: [
+          { key: 'A', score: 2,  text: '大幅削减非紧急公共支出与部门冗余，严守预算纪律，让市场自行完成出清和重组。' },
+          { key: 'B', score: -2, text: '阶段性扩大财政赤字用于建设公共基础设施、保住就业，并直接向中低收入家庭发放补助。' },
+          { key: 'C', score: -1, text: '维持核心社会保障水平基本不动，同时适当提高高收入阶层和垄断行业的临时特别税率。' },
+          { key: 'D', score: 1,  text: '保持财政审慎与低债务风险，仅通过阶段性减税和简化营商手续间接激发私人投资。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s5', axis: 'econ', type: 'scenario', core: true,
+        context: '经济情景 · 创新与健康',
+        text: '一家民营药企耗费巨资研发出救命新药并申请高价专利，但多数普通家庭难以负担。你会优先支持：',
+        options: [
+          { key: 'A', score: -1, text: '保留专利保护期，但由公共医保部门代表全体患者统一开展集中议价并设定支付上限。' },
+          { key: 'B', score: 2,  text: '严格维护完整专利权与自主定价权，避免行政压价削弱未来高风险新药研发的商业激励。' },
+          { key: 'C', score: -2, text: '在重大健康需求面前启用强制许可或由公共机构买断配方，平价乃至免费向公众普遍供应。' },
+          { key: 'D', score: 1,  text: '尊重企业自主定价，同时通过公开透明的疗效比价和加快仿制药审评促进市场竞争降价。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s6', axis: 'econ', type: 'scenario', core: false,
+        context: '经济情景 · 贸易与农业',
+        text: '低成本的进口农产品大量涌入，明显降低了居民日常食品开支，但也导致本地中小农户面临亏损：',
+        options: [
+          { key: 'A', score: -2, text: '实施保护性关税与生产配额，以确保本地农户稳定收益和区域食品供应的自主安全。' },
+          { key: 'B', score: 2,  text: '保持零关税自由贸易，让消费者持续享受最低价格，鼓励本地农业自行转型或转向高附加值。' },
+          { key: 'C', score: 1,  text: '维持低关税开放格局，但为有意愿升级技术的本地农户提供有时限的过渡期贷款支持。' },
+          { key: 'D', score: -1, text: '对本地中小生态农场提供定向直接补贴，避免单一依靠关税推高全社会基本食品价格。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s7', axis: 'econ', type: 'scenario', core: false,
+        context: '经济情景 · 平台经济',
+        text: '某大型数字平台凭借技术与规模优势占据细分市场八成份额，引发关于公平竞争的广泛讨论：',
+        options: [
+          { key: 'A', score: 1,  text: '不必拆解企业，但制定明确规则要求接口开放、禁止排他协议以降低新竞争者进入门槛。' },
+          { key: 'B', score: -2, text: '将具备公共基础设施属性的平台收归公共托管，或拆分为多家独立的非营利服务机构。' },
+          { key: 'C', score: 2,  text: '只要没有欺诈或违法垄断行为，高市场份额是效率与用户自主选择的体现，无需行政干预。' },
+          { key: 'D', score: -1, text: '强化反垄断审查、限制跨业并购，并要求平台与合作商户及从业者共享更合理的收益比例。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s8', axis: 'econ', type: 'scenario', core: false,
+        context: '经济情景 · 养老筹资',
+        text: '随着人口预期寿命显著延长，既有公共养老金账户出现中长期收支缺口。哪种改革方向更合理：',
+        options: [
+          { key: 'A', score: 2,  text: '逐步转向完全由个人自主缴费与选择的商业养老账户，公共部门不再承担刚性兜底承诺。' },
+          { key: 'B', score: -1, text: '维持现收现付的公共养老主体，配合弹性延迟退休与多元财政划拨来平滑长期压力。' },
+          { key: 'C', score: 1,  text: '仅保留最低限度的基本保障线，主力养老金部分交给市场化运作的个人养老投资基金打理。' },
+          { key: 'D', score: -2, text: '显著提高高收入群体缴费上限并引入资本利得附加税，确保全体退休人员公共待遇不下降。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s9', axis: 'econ', type: 'scenario', core: false,
+        context: '经济情景 · 环境外部性',
+        text: '某传统重工业城市财政高度依赖高排放工厂，但周边空气与水源质量日益受到影响。应采取：',
+        options: [
+          { key: 'A', score: -2, text: '由公共部门制定强制性分阶段关停和产业转换规划，并全额托底受影响工人的再就业与生计。' },
+          { key: 'B', score: 2,  text: '清晰界定环境产权与损害赔偿诉讼规则，依靠市场定价与保险成本自然淘汰高污染企业。' },
+          { key: 'C', score: 1,  text: '建立可自由交易的排放配额市场，允许企业在治污改造与购买配额之间按成本灵活选择。' },
+          { key: 'D', score: -1, text: '征收渐进式环境税，并将税收专项补贴清洁产业升级及本地员工的转岗职业培训。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'e_s10', axis: 'econ', type: 'scenario', core: false,
+        context: '经济情景 · 闲置资产',
+        text: '城市核心区留下一座面积可观的旧厂房，多方就其处置方式提出了不同构想。你更偏好：',
+        options: [
+          { key: 'A', score: 1,  text: '公开拍卖给综合出价最高且承诺遵守基本环保与规划底线的私营企业开发利用。' },
+          { key: 'B', score: -1, text: '委托地方公共机构持有，并以较低租金优先开放给社会企业、创客工坊或公共文体空间。' },
+          { key: 'C', score: -2, text: '移交由周边居民与员工共同组建的民主合作社运营，经营收益全部回馈社区共享设施。' },
+          { key: 'D', score: 2,  text: '彻底按市场价出让给最高竞标者，不附加非商业性的用途限制条件。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+
+      // ======= 权力轴 · 态度题 (10: 5+ / 5-) =======
+      {
+        id: 'a_a1', axis: 'auth', type: 'attitude', polarity: 1, core: true,
+        text: '在面临重大危机或发展窗口期时，集中高效的决策机制往往比旷日持久的多方博弈更可靠。'
+      },
+      {
+        id: 'a_a2', axis: 'auth', type: 'attitude', polarity: -1, core: true,
+        text: '任何掌握公权力的机构都必须受到独立法治与透明监督的约束，即使这会拖慢行政效率。'
+      },
+      {
+        id: 'a_a3', axis: 'auth', type: 'attitude', polarity: -1, core: true,
+        text: '公共事务的决定权应当尽量下放到离居民最近的社区或地方层面，而非集中在顶层机构。'
+      },
+      {
+        id: 'a_a4', axis: 'auth', type: 'attitude', polarity: 1, core: true,
+        text: '为了维护公共安全与社会秩序，执法部门有必要在特定情形下享有更宽泛的排查与处置权限。'
+      },
+      {
+        id: 'a_a5', axis: 'auth', type: 'attitude', polarity: -1, core: true,
+        text: '即便是少数人的异见表达，只要不涉及直接暴力或实质伤害，也应当受到同等的权利保护。'
+      },
+      {
+        id: 'a_a6', axis: 'auth', type: 'attitude', polarity: 1, core: false,
+        text: '由具备专业资历的行政与技术专家团队主导长期政策制定，比频繁受情绪波动影响的民意投票更稳妥。'
+      },
+      {
+        id: 'a_a7', axis: 'auth', type: 'attitude', polarity: -1, core: false,
+        text: '公共部门在收集与留存公民个人数据时，必须遵循最小必要原则并接受公众的严格审查。'
+      },
+      {
+        id: 'a_a8', axis: 'auth', type: 'attitude', polarity: 1, core: false,
+        text: '明确的层级权威与统一的跨区域标准，比各地方各自为政更有助于降低治理摩擦成本。'
+      },
+      {
+        id: 'a_a9', axis: 'auth', type: 'attitude', polarity: -1, core: false,
+        text: '公民通过听证会、倡议机制和社区自治直接参与公共决策，是遏制权力滥用的关键防线。'
+      },
+      {
+        id: 'a_a10', axis: 'auth', type: 'attitude', polarity: 1, core: false,
+        text: '当个体权利诉求与整体社会的长远稳定发生冲突时，行政部门有必要优先保障整体秩序。'
+      },
+
+      // ======= 权力轴 · 情景题 (10, 5 core) =======
+      {
+        id: 'a_s1', axis: 'auth', type: 'scenario', core: true,
+        context: '权力情景 · 公共工程与地方权利',
+        text: '一条有助于区域经济联系的干线交通项目进入论证阶段，但沿线少数社区表达了强烈反对。你认为应当：',
+        options: [
+          { key: 'A', score: 2,  text: '完成内部技术评估后由中央行政部门拍板推进，避免局部阻力拖垮整体建设窗口期。' },
+          { key: 'B', score: -2, text: '尊重沿线社区的否决权，除非达成完全自愿的协商补偿协议，否则不得强行开工建设。' },
+          { key: 'C', score: 1,  text: '依法启动统一征询与补偿程序，若多数专家与区域代表评估整体利大于弊即可按期实施。' },
+          { key: 'D', score: -1, text: '暂缓动工并组织独立听证与司法复核，充分调整选线方案以兼顾受影响居民的合法权益。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s2', axis: 'auth', type: 'scenario', core: true,
+        context: '权力情景 · 信息治理',
+        text: '社交网络上出现快速传播的不实传言，引发了短暂的社会担忧。更恰当的治理方式是：',
+        options: [
+          { key: 'A', score: -2, text: '严禁行政机构直接删帖或介入审查，仅依靠独立媒体的辟谣报道与公众的媒介素养应对。' },
+          { key: 'B', score: 1,  text: '依据清晰的法律边界，由独立司法或第三方复核机构对造成实质危害的谣言作出处理裁定。' },
+          { key: 'C', score: 2,  text: '授权专门主管机构对涉及公共秩序的信息进行实时监测、快速拦截并对传播源头严肃追责。' },
+          { key: 'D', score: -1, text: '由平台依据公开透明的社区公约处理，并同时保留用户申诉与外部独立评议机制。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s3', axis: 'auth', type: 'scenario', core: true,
+        context: '权力情景 · 安全与隐私',
+        text: '近期部分街区治安隐患有所抬头，市政管理方提议大规模扩建公共场所智能监控系统。你倾向于：',
+        options: [
+          { key: 'A', score: 1,  text: '仅在案发率较高的关键路口部署，并设定严格的调取审批手续和数据定期自动销毁期限。' },
+          { key: 'B', score: -2, text: '反对大规模常驻监控网络，优先通过增加夜间照明、社区邻里互助和改善环境来提升安全。' },
+          { key: 'C', score: 2,  text: '在主要公共区域推行全面覆盖并接入统一研判系统，最大限度震慑犯罪与缩短出警时间。' },
+          { key: 'D', score: -1, text: '不推行全市一刀切，交由各个街区的居民通过民主投票自行决定是否安装及覆盖范围。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s4', axis: 'auth', type: 'scenario', core: true,
+        context: '权力情景 · 紧急状态响应',
+        text: '面对突如其来的重大公共卫生危机，各地应对协调出现困难。哪种决策架构更为妥当：',
+        options: [
+          { key: 'A', score: -1, text: '依法采取有时限的应急措施，但必须同步接受监督机构定期复核并保持全部信息公开透明。' },
+          { key: 'B', score: 2,  text: '立即由最高行政与专家指挥部集中统一调度，实行强有力且步调完全一致的管控举措。' },
+          { key: 'C', score: -2, text: '坚持以风险通报与自愿防护引导为主，尽量避免限制公民自由流动和日常经营的强制命令。' },
+          { key: 'D', score: 1,  text: '由专业部门制定全国核心标准，但授权各地根据自身疫情轻重灵活调整具体执行细则。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s5', axis: 'auth', type: 'scenario', core: true,
+        context: '权力情景 · 教育权限划分',
+        text: '围绕基础教育阶段课程标准与教材选用权应当归属哪个层级，以下哪种方案最符合你的理念：',
+        options: [
+          { key: 'A', score: -2, text: '充分下放给学校、教师与家长委员会自主决定，允许不同地区形成高度多元的教学方案。' },
+          { key: 'B', score: 1,  text: '顶层制定统一的基础素养底线框架，具体教材和延伸内容由地方教育委员会公开筛选。' },
+          { key: 'C', score: 2,  text: '实行统一权威的全国教学大纲与指定教材，确保各地认知标准和共同体认同高度一致。' },
+          { key: 'D', score: -1, text: '仅保留极简的读写算与科学常识指引，人文与社会议题交由各地方社群和办学者自由开设。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s6', axis: 'auth', type: 'scenario', core: false,
+        context: '权力情景 · 决策僵局',
+        text: '一项涉及跨代财政和科技伦理的复杂法案在多方博弈中陷入长达两年的僵局。你认为更适合：',
+        options: [
+          { key: 'A', score: 1,  text: '授权跨领域独立专家委员会起草折中方案并限期表决，以有效缩短无谓的拉锯耗时。' },
+          { key: 'B', score: -2, text: '宁可暂时搁置，也不应绕开完整的多轮公开辩论、听证程序以及对少数意见的法定保护。' },
+          { key: 'C', score: 2,  text: '允许行政首长在重大僵局期援引快速裁决机制率先落地试行，再根据实际效果事后调整。' },
+          { key: 'D', score: -1, text: '将争议拆解为具体小项，通过随机公民陪审团与地方试点协商的方式逐步凝聚共识。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s7', axis: 'auth', type: 'scenario', core: false,
+        context: '权力情景 · 公共集会',
+        text: '一批市民因不满市政规划自发举行和平集会，但导致邻近路口出现短时交通绕行。你支持的处理方式是：',
+        options: [
+          { key: 'A', score: 2,  text: '严格限制在远离主干道的指定区域与短暂时间内，一旦超出范围即果断处置以恢复畅通。' },
+          { key: 'B', score: -1, text: '主动与组织者沟通划定临时分流路线并维持安全秩序，在保障通行同时尊重合法表达。' },
+          { key: 'C', score: 1,  text: '要求须经主管机构事前严格审批并评估社会影响后方可举行，以控制公共运行成本。' },
+          { key: 'D', score: -2, text: '把和平集会视为公民表达的基石，只要没有暴力侵害行为，行政部门应予以最大包容。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s8', axis: 'auth', type: 'scenario', core: false,
+        context: '权力情景 · 跨界资源协商',
+        text: '一条跨越多地的河流进入枯水期，上下游城市围绕灌溉与生态用水配额发生争执。你偏好：',
+        options: [
+          { key: 'A', score: -2, text: '由沿线城市和居民代表组成平等的地方自治协商会，自行通过契约达成水量调配协议。' },
+          { key: 'B', score: 2,  text: '收归中央流域管理局统一调配与定价，以整体效率和生态红线强制执行各方用水额度。' },
+          { key: 'C', score: -1, text: '在守住法定生态底线前提下，鼓励地方政府与用水合作社通过双边市场补偿自主解决。' },
+          { key: 'D', score: 1,  text: '设立由各方代表与专业水文机构共同组成的常设委员会，制定具备约束力的周期配额。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s9', axis: 'auth', type: 'scenario', core: false,
+        context: '权力情景 · 通信加密',
+        text: '开源社区推出高强度端到端加密通信工具，普及后保护了隐私但也增加了部分执法调查难度：',
+        options: [
+          { key: 'A', score: 1,  text: '允许日常加密使用，但要求平台保留法律授权程序下的特定调查配合与协助机制。' },
+          { key: 'B', score: -2, text: '坚定保护强加密技术自由，反对任何强制留存“技术后门”，以免危及全体公民的数据安全。' },
+          { key: 'C', score: 2,  text: '对高强度匿名通信实施准入许可与实名登记监管，以防其被广泛滥用于隐蔽违法行为。' },
+          { key: 'D', score: -1, text: '不得从技术层面削弱加密标准，执法部门应依靠其他合法的常规取证途径与司法授权。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'a_s10', axis: 'auth', type: 'scenario', core: false,
+        context: '权力情景 · 内部监督与披露',
+        text: '一名公职人员发现所在机构存在严重安全合规隐患，在怀疑内部会被压下后私下向独立审计媒体披露：',
+        options: [
+          { key: 'A', score: 2,  text: '违反内部保密纪律应按规严肃追责，即便发现问题也只能通过既定层级渠道逐级反映。' },
+          { key: 'B', score: -2, text: '只要披露内容属实且关乎重大公共利益，应当豁免一切追责并给予法律保护与公开肯定。' },
+          { key: 'C', score: -1, text: '若能证实其此前曾尝试内部反映无果或遭遇打压，对其外部披露行为应当予以保护免责。' },
+          { key: 'D', score: 1,  text: '清晰界定泄密红线，仅对通过法定独立监察机构提交线索的行为提供保密保护。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+
+      // ======= 民生轴 · 态度题 (10: 5+ / 5-) =======
+      {
+        id: 'c_a1', axis: 'cult', type: 'attitude', polarity: 1, core: true,
+        text: '历经数代检验的传统习俗与家庭规范，承载着难以被轻易替代的社会黏合剂价值。'
+      },
+      {
+        id: 'c_a2', axis: 'cult', type: 'attitude', polarity: -1, core: true,
+        text: '只要不伤害他人，个人有权自由选择非传统的生活方式、职业路径与伴侣关系。'
+      },
+      {
+        id: 'c_a3', axis: 'cult', type: 'attitude', polarity: 1, core: true,
+        text: '社会的伦理与文化观念应当审慎渐进地演变，过快打破旧有秩序往往会带来归属感流失。'
+      },
+      {
+        id: 'c_a4', axis: 'cult', type: 'attitude', polarity: -1, core: true,
+        text: '面对历史遗留的结构性不平等，公共政策与社会文化应当主动革除成见并推动多元平权。'
+      },
+      {
+        id: 'c_a5', axis: 'cult', type: 'attitude', polarity: 1, core: true,
+        text: '养老、育儿等核心生活照料责任，首要应依托家庭成员间的代际互助，而非完全交给公共机构。'
+      },
+      {
+        id: 'c_a6', axis: 'cult', type: 'attitude', polarity: -1, core: false,
+        text: '一座充满活力的社会应当积极接纳不同的文化背景、审美表达与价值观并存碰撞。'
+      },
+      {
+        id: 'c_a7', axis: 'cult', type: 'attitude', polarity: 1, core: false,
+        text: '清晰而共同的道德标准与公共礼仪，有助于年轻一代建立稳固的身份认同与处事分寸。'
+      },
+      {
+        id: 'c_a8', axis: 'cult', type: 'attitude', polarity: -1, core: false,
+        text: '在面对环境、心理与人际关系的新变化时，应当勇于淘汰不再适用的陈旧社会规范。'
+      },
+      {
+        id: 'c_a9', axis: 'cult', type: 'attitude', polarity: 1, core: false,
+        text: '跨地域人口流动与文化融合应当保持适度节奏，优先确保本地既有社群的认同稳定。'
+      },
+      {
+        id: 'c_a10', axis: 'cult', type: 'attitude', polarity: -1, core: false,
+        text: '高质量的公共文化、心理支持与基础生活服务，应当打破地域与背景限制平等向所有人敞开。'
+      },
+
+      // ======= 民生轴 · 情景题 (10, 5 core) =======
+      {
+        id: 'c_s1', axis: 'cult', type: 'scenario', core: true,
+        context: '民生情景 · 历史街区更新',
+        text: '一座承载数代居民记忆的老街区面临改造，各方在“守旧貌”与“迎新生”间存在分歧。你更支持：',
+        options: [
+          { key: 'A', score: -2, text: '大胆引入当代艺术、多元社群空间与新兴业态，让街区随新时代生活方式彻底焕发活力。' },
+          { key: 'B', score: 2,  text: '严格遵循传统建筑形制与原乡习俗原貌保护，确保本地世代流传的文化氛围不被稀释。' },
+          { key: 'C', score: 1,  text: '优先修缮历史风貌并保留原邻里结构，仅在内部谨慎提升基础水电与日常居住舒适度。' },
+          { key: 'D', score: -1, text: '保留具有代表性的地标外壳，内部空间灵活开放给多元青年群体与现代公共服务使用。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s2', axis: 'cult', type: 'scenario', core: true,
+        context: '民生情景 · 多元社区共处',
+        text: '人口流动加速，来自不同语言与习俗背景的居民搬入同一社区聚居。你更认同哪种相处准则：',
+        options: [
+          { key: 'A', score: 2,  text: '鼓励新居民主动学习并全面融入本地既有风俗规范，以保持社区高度一致的共同体认同。' },
+          { key: 'B', score: -2, text: '积极支持多元文化并行发展，公共标识和社区活动同时覆盖不同群体的语言与节日传统。' },
+          { key: 'C', score: -1, text: '在日常交往中保持开放包容，同时围绕尊重个人自由与基本规则逐步形成新的共同语言。' },
+          { key: 'D', score: 1,  text: '尊重各自私人生活习惯，但社区正式公共事务与主要庆典活动应优先遵循本地传统规范。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s3', axis: 'cult', type: 'scenario', core: true,
+        context: '民生情景 · 价值观教育',
+        text: '学校讨论如何开设面向青少年的生命、情感与价值观教育课程，以下哪种方向更合你心意：',
+        options: [
+          { key: 'A', score: 1,  text: '重点讲授广泛认可的品德规范与家庭责任，同时也保留家长补充说明的合理弹性空间。' },
+          { key: 'B', score: -2, text: '全面倡导开放多元的价值探究，鼓励学生独立审视并突破传统性别与家庭角色模板。' },
+          { key: 'C', score: 2,  text: '着力传承经典历史、传统伦理与家庭敬老观念，将更具争议的私人议题留待家庭主导。' },
+          { key: 'D', score: -1, text: '采用中立包容的探究式教学，让不同背景的家庭与学生都感到被尊重而不受刻板标签限制。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s4', axis: 'cult', type: 'scenario', core: true,
+        context: '民生情景 · 公共文化预算',
+        text: '公共文化资助经费有限，必须在传统经典传承与当代先锋创作之间作出倾斜选择。你偏好：',
+        options: [
+          { key: 'A', score: -2, text: '将大部分经费投向代表新兴视角、少数群体与跨界实验的先锋文化及多元创作项目。' },
+          { key: 'B', score: 2,  text: '集中经费重点保护与传承经得起时间检验的本土古典艺术、非遗工艺与历史典籍。' },
+          { key: 'C', score: -1, text: '设立公开多元的评审机制，有意识地为尚未进入主流视野的小众创新创作留出比例。' },
+          { key: 'D', score: 1,  text: '将主体预算用于夯实传统美育与经典传承，并划拨小部分资金试点社会反响良好的新项目。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s5', axis: 'cult', type: 'scenario', core: true,
+        context: '民生情景 · 照料责任分工',
+        text: '面对人口老龄化带来的照料与孤独问题，公共政策最应当优先鼓励哪种长期支持模式：',
+        options: [
+          { key: 'A', score: -2, text: '大力建设社会化公共托老服务、代际混居社区与专业上门照护，切实减轻家庭成员捆绑。' },
+          { key: 'B', score: 2,  text: '通过减税与社会倡导强化孝亲与家族互助传统，尽量让长者在原生家庭中获得贴身照料。' },
+          { key: 'C', score: 1,  text: '鼓励邻里熟人互助网络与社区传统帮扶组织，只在家庭确无力承担时引入有限公共介入。' },
+          { key: 'D', score: -1, text: '把家庭陪伴视为自愿情感选择而非强制负担，以高质量、平价的公共与社区服务为主力支柱。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s6', axis: 'cult', type: 'scenario', core: false,
+        context: '民生情景 · 生活路径适配',
+        text: '越来越多年轻人选择自由职业、间隔年或非传统伴侣家庭，与传统稳定模板不同。制度应：',
+        options: [
+          { key: 'A', score: 2,  text: '继续优先鼓励长期稳定的全职就业与传统家庭组建，维护可预期、低风险的社会基础结构。' },
+          { key: 'B', score: -2, text: '全面更新社保、住房与信用制度，平等覆盖自由职业、间隔年以及各类非传统生活组合。' },
+          { key: 'C', score: -1, text: '逐步扩大便携式福利与弹性公共服务范围，减少对个体人生节奏的单一标准约束。' },
+          { key: 'D', score: 1,  text: '针对常规稳定就业维持稳健保障体系，同时允许非传统选择群体在市场层面自行安排保障。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s7', axis: 'cult', type: 'scenario', core: false,
+        context: '民生情景 · 科技与伦理',
+        text: '基因辅助技术、深度人工智能伴侣等前沿应用开始改写日常人际与生命伦理。你的态度接近：',
+        options: [
+          { key: 'A', score: -2, text: '保持开放乐观迎接生活方式进化，不应仅凭既有传统习惯便先入为主地拒绝全新可能。' },
+          { key: 'B', score: 2,  text: '保持审慎戒备，凡可能动摇传统人伦、自然界限与代际关系的技术应严格设限乃至禁止。' },
+          { key: 'C', score: 1,  text: '先经过充分的社会伦理辩论与长期评估，确认潜在社会影响极低后再以极小范围慢速开放。' },
+          { key: 'D', score: -1, text: '在清晰安全底线和知情同意框架内，允许个体与科研团队积极探索新型生活与陪伴方式。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s8', axis: 'cult', type: 'scenario', core: false,
+        context: '民生情景 · 历史记忆阐释',
+        text: '一座公共纪念空间涉及复杂且有争议的历史时期，社会对于如何呈现它产生不同声音。你倾向：',
+        options: [
+          { key: 'A', score: 2,  text: '重点呈现先辈开拓与凝聚共同体的光荣侧面，避免过度解构削弱当代居民的归属认同。' },
+          { key: 'B', score: -2, text: '全面开展反思性重述，主动增设曾被忽略群体的声音，并在必要时更新原有纪念标识。' },
+          { key: 'C', score: -1, text: '保留既有遗址的同时在旁补充多元史料说明与开放讨论区，鼓励公众形成独立思辨判断。' },
+          { key: 'D', score: 1,  text: '基本维持既有纪念设施原貌，将学术层面的复杂争议留在专业研究与课堂讨论范围内。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s9', axis: 'cult', type: 'scenario', core: false,
+        context: '民生情景 · 公共节庆制度',
+        text: '随着生活节奏变化，年轻群体对部分传统节庆的参与度下降，更渴望弹性与新主题假日。你支持：',
+        options: [
+          { key: 'A', score: -2, text: '适当精简单一固定的传统仪式要求，增设可自由支配的个人假期与反映现代议题的新纪念日。' },
+          { key: 'B', score: 2,  text: '坚守传统节庆的核心地位与集体仪式感，通过教育与文化倡导鼓励大家回归共同文化节点。' },
+          { key: 'C', score: 1,  text: '保持主要传统假日架构不变，仅鼓励采用更轻盈亲民的现代形式吸引年轻人体验传统内涵。' },
+          { key: 'D', score: -1, text: '保留少数共识极高的共同传统假，将其余部分转化为弹性文化假由居民自由庆祝各自认同节日。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      },
+      {
+        id: 'c_s10', axis: 'cult', type: 'scenario', core: false,
+        context: '民生情景 · 公共空间规范',
+        text: '社区公共图书馆与公园内，追求安静秩序的传统读者与希望开展讨论、演出的活力群体发生摩擦：',
+        options: [
+          { key: 'A', score: 2,  text: '严格维持既有安静礼仪与庄重秩序，优先为追求专注与传统休憩的居民守住纯净空间。' },
+          { key: 'B', score: -2, text: '积极重塑空间定位，更广泛地接纳音乐、辩论与多元社群聚会等自由表达进入公共场所。' },
+          { key: 'C', score: -1, text: '通过分时段预约与模块化隔音分区设计，让安静阅读与多元活动均获得公平的共享机会。' },
+          { key: 'D', score: 1,  text: '主体区域延续传统安静规范，仅在边缘附属空间划出小块区域试行弹性活力活动。' },
+          { key: 'E', score: null, text: '视情况而定' }
+        ]
+      }
+    ];
+
+    // 构建确定性的均匀交错题目顺序（绝不连续大段重复同轴或同句式）
+    const QUESTION_MAP = Object.fromEntries(RAW_QUESTIONS.map(q => [q.id, q]));
+    const INTERLEAVED_ORDER = [
+      // Round 1 (Core Attitude + Core Scenario)
+      'e_a1', 'a_a2', 'c_a1', 'e_s1', 'a_s1', 'c_s1',
+      // Round 2 (Core)
+      'e_a2', 'a_a1', 'c_a2', 'e_s2', 'a_s2', 'c_s2',
+      // Round 3 (Core)
+      'e_a3', 'a_a3', 'c_a3', 'e_s3', 'a_s3', 'c_s3',
+      // Round 4 (Core)
+      'e_a4', 'a_a4', 'c_a4', 'e_s4', 'a_s4', 'c_s4',
+      // Round 5 (Core)
+      'e_a7', 'a_a5', 'c_a5', 'e_s5', 'a_s5', 'c_s5',
+      // Round 6 (Full Extended)
+      'e_a5', 'a_a6', 'c_a6', 'e_s6', 'a_s6', 'c_s6',
+      // Round 7 (Full Extended)
+      'e_a6', 'a_a7', 'c_a7', 'e_s7', 'a_s7', 'c_s7',
+      // Round 8 (Full Extended)
+      'e_a8', 'a_a8', 'c_a8', 'e_s8', 'a_s8', 'c_s8',
+      // Round 9 (Full Extended)
+      'e_a9', 'a_a9', 'c_a9', 'e_s9', 'a_s9', 'c_s9',
+      // Round 10 (Full Extended)
+      'e_a10', 'a_a10', 'c_a10', 'e_s10', 'a_s10', 'c_s10'
+    ];
+    const QUESTIONS = INTERLEAVED_ORDER.map(id => QUESTION_MAP[id]);
+
+    // ---------------- 四、应用状态与本地持久化 ----------------
+    const STORAGE_KEY = 'pol_compass_32_v1';
+    const D_MAX = Math.sqrt(200 * 200 * 3); // ≈ 346.41016
+
+    const state = {
+      mode: 'full',           // 'full' (60) | 'quick' (30)
+      currentIndex: 0,
+      answers: {},            // { e_a1: 2, e_s1: 'B', ... }
+      view: 'intro',          // 'intro' | 'quiz' | 'preSubmit' | 'result' | 'encyclopedia' | 'methodology'
+      previousView: 'intro',  // 用于从百科/算法页返回
+      radarMode: 'hex',       // 'hex' | 'tri'
+      scatterPlane: 'econ-auth', // 'econ-auth' | 'econ-cult' | 'auth-cult'
+      preFilter: 'all',       // 'all' | 'unanswered' | 'conditional' | 'econ' | 'auth' | 'cult'
+      lastResult: null
+    };
+
+    function getActiveQuestions() {
+      return state.mode === 'quick' ? QUESTIONS.filter(q => q.core) : QUESTIONS;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          mode: state.mode,
+          currentIndex: state.currentIndex,
+          answers: state.answers
+        }));
+      } catch (e) {}
+    }
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.answers && Object.keys(parsed.answers).length > 0) {
+          return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function clearSavedState() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    }
+
+    // Toast 提示（杜绝使用 alert/confirm）
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-3');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', 'translate-y-3');
+      }, 2500);
+    }
+
+    // ---------------- 五、主题与视图切换 ----------------
+    function initTheme() {
+      try {
+        const saved = localStorage.getItem('pol_compass_theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        applyTheme(saved ? saved === 'dark' : prefersDark);
+      } catch (e) {
+        applyTheme(false);
+      }
+    }
+
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('sunIcon').classList.toggle('hidden', !isDark);
+      document.getElementById('moonIcon').classList.toggle('hidden', isDark);
+      try { localStorage.setItem('pol_compass_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+      if (state.view === 'result' && state.lastResult) {
+        renderRadarChart(state.lastResult);
+        renderScatterPlot(state.lastResult);
+      }
+    }
+
+    function switchView(target) {
+      if (['intro', 'quiz', 'preSubmit', 'result'].includes(state.view) && target !== state.view) {
+        state.previousView = state.view;
+      }
+      state.view = target;
+      const views = ['intro', 'quiz', 'preSubmit', 'result', 'encyclopedia', 'methodology'];
+      views.forEach(v => {
+        document.getElementById(`${v}View`).classList.toggle('hidden', v !== target);
+      });
+      const showQuizChrome = target === 'quiz' || target === 'preSubmit';
+      document.getElementById('topProgressWrap').classList.toggle('hidden', !showQuizChrome);
+      document.getElementById('headerProgressChip').classList.toggle('hidden', !showQuizChrome);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    function formatSigned(v) {
+      const r = Math.round(v * 10) / 10;
+      return r > 0 ? `+${r}` : `${r}`;
+    }
+
+    function formatVec(vec) {
+      return `[${vec.map(n => (n > 0 ? `+${Math.round(n)}` : `${Math.round(n)}`)).join(', ')}]`;
+    }
+
+    // ---------------- 六、首页与进度栏 ----------------
+    function refreshIntroBanner() {
+      const saved = loadSavedState();
+      const banner = document.getElementById('resumeBanner');
+      if (saved) {
+        document.getElementById('resumeModeLabel').textContent = saved.mode === 'quick' ? '极速版（30题）' : '完整版（60题）';
+        document.getElementById('resumeCount').textContent = Object.keys(saved.answers).length;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function startTest(mode, keepSaved = false) {
+      state.mode = mode;
+      if (!keepSaved) {
+        state.answers = {};
+        state.currentIndex = 0;
+        saveState();
+      }
+      document.getElementById('quizInlineAlert').classList.add('hidden');
+      switchView('quiz');
+      renderQuestion();
+    }
+
+    // ---------------- 七、单题答题渲染与交互 ----------------
+    function updateProgressUI() {
+      const qs = getActiveQuestions();
+      const done = qs.filter(q => state.answers[q.id] !== undefined).length;
+      const pct = Math.round((done / qs.length) * 100);
+      document.getElementById('answeredCount').textContent = done;
+      document.getElementById('totalCount').textContent = qs.length;
+      document.getElementById('headerProgressChip').textContent = `${done}/${qs.length}`;
+      document.getElementById('topProgressBar').style.width = `${pct}%`;
+    }
+
+    function renderQuestionDots() {
+      const qs = getActiveQuestions();
+      const bar = document.getElementById('questionDotsBar');
+      bar.innerHTML = qs.map((q, idx) => {
+        const val = state.answers[q.id];
+        const isCurrent = idx === state.currentIndex;
+        const isCondE = val === 'E';
+        let cls = 'shrink-0 w-8 h-8 rounded-xl text-xs font-medium tabular-nums flex items-center justify-center border transition-all ';
+        if (isCurrent) {
+          cls += 'bg-slate-900 dark:bg-indigo-500 text-white border-slate-900 dark:border-indigo-500 shadow-sm scale-105';
+        } else if (isCondE) {
+          cls += 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 border-dashed';
+        } else if (val !== undefined) {
+          cls += 'bg-slate-200/80 dark:bg-slate-700 text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-600';
+        } else {
+          cls += 'bg-white dark:bg-slate-900 text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-400';
+        }
+        return `<button type="button" data-idx="${idx}" class="${cls}" title="第 ${idx + 1} 题（${AXES_META[q.axis].name}）">${idx + 1}</button>`;
+      }).join('');
+
+      bar.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          state.currentIndex = Number(b.dataset.idx);
+          document.getElementById('quizInlineAlert').classList.add('hidden');
+          renderQuestion();
+        });
+      });
+
+      const activeDot = bar.querySelector(`[data-idx="${state.currentIndex}"]`);
+      if (activeDot && activeDot.scrollIntoView) {
+        activeDot.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }
+
+    function renderQuestion() {
+      const qs = getActiveQuestions();
+      const q = qs[state.currentIndex];
+      if (!q) return;
+
+      const card = document.getElementById('questionCard');
+      card.classList.remove('animate-in');
+      void card.offsetWidth;
+      card.classList.add('animate-in');
+
+      const meta = AXES_META[q.axis];
+      const axisBadge = document.getElementById('qAxisBadge');
+      axisBadge.textContent = meta.name;
+      axisBadge.className = `px-2.5 py-1 rounded-lg font-semibold border text-xs ${meta.badgeClass}`;
+
+      document.getElementById('qTypeBadge').textContent = q.type === 'attitude' ? '态度量表' : '情景抉择';
+      document.getElementById('qPolarityBadge').textContent = q.type === 'attitude'
+        ? (q.polarity === 1 ? '正向计分' : '反向计分')
+        : '预定义映射 · E为条件性回答';
+      document.getElementById('qNumberText').textContent = `QUESTION ${String(state.currentIndex + 1).padStart(2, '0')} / ${String(qs.length).padStart(2, '0')}`;
+
+      const ctxEl = document.getElementById('qScenarioContext');
+      if (q.context) {
+        ctxEl.textContent = q.context;
+        ctxEl.classList.remove('hidden');
+      } else {
+        ctxEl.classList.add('hidden');
+      }
+
+      document.getElementById('qTitleText').textContent = q.text;
+
+      const container = document.getElementById('optionsContainer');
+      const currentVal = state.answers[q.id];
+
+      if (q.type === 'attitude') {
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 pt-2">
+            ${LIKERT_SCALE.map((opt, i) => {
+              const sel = currentVal === opt.value;
+              const style = sel
+                ? 'bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-500 shadow-md ring-2 ring-indigo-500/25'
+                : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500';
+              return `
+                <button type="button" data-val="${opt.value}" class="w-full px-4 py-3.5 sm:py-5 rounded-2xl border flex sm:flex-col items-center justify-between sm:justify-center gap-2 transition-all active:scale-[0.98] ${style}">
+                  <span class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ${sel ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}">${i + 1}</span>
+                  <span class="text-sm font-medium">${opt.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400 px-1 pt-1">
+            <span>← 非常同意该表述</span>
+            <span>非常不同意该表述 →</span>
+          </div>
+        `;
+        container.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => selectAnswer(q, Number(btn.dataset.val)));
+        });
+      } else {
+        container.innerHTML = `
+          <div class="grid grid-cols-1 gap-2.5 pt-1">
+            ${q.options.map(opt => {
+              const sel = currentVal === opt.key;
+              const isE = opt.key === 'E';
+              let style = '';
+              if (sel && isE) {
+                style = 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-950 dark:text-amber-100 ring-2 ring-amber-500/20 border-dashed';
+              } else if (sel) {
+                style = 'bg-indigo-50 dark:bg-indigo-950/45 border-indigo-600 dark:border-indigo-400 text-slate-900 dark:text-slate-50 ring-2 ring-indigo-500/20';
+              } else if (isE) {
+                style = 'bg-slate-50/70 dark:bg-slate-800/30 border-slate-300 dark:border-slate-700 border-dashed text-slate-600 dark:text-slate-300 hover:border-amber-400';
+              } else {
+                style = 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500';
+              }
+              return `
+                <button type="button" data-key="${opt.key}" class="w-full text-left p-4 rounded-2xl border flex items-start gap-3 transition-all active:scale-[0.99] ${style}">
+                  <span class="shrink-0 w-7 h-7 rounded-xl text-xs font-bold flex items-center justify-center mt-0.5 ${sel ? (isE ? 'bg-amber-500 text-white' : 'bg-indigo-600 text-white') : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${opt.key}</span>
+                  <div class="space-y-0.5">
+                    <div class="text-sm leading-relaxed ${isE ? 'font-medium' : ''}">${opt.text}</div>
+                    ${isE ? '<div class="text-[11px] text-amber-700/80 dark:text-amber-300/80">条件性回答：不计入立场方向偏置，仅适当降低该轴结果的确定性权重。</div>' : ''}
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+        container.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => selectAnswer(q, btn.dataset.key));
+        });
+      }
+
+      document.getElementById('prevBtn').disabled = state.currentIndex === 0;
+      const isLast = state.currentIndex === qs.length - 1;
+      document.getElementById('nextBtnText').textContent = isLast ? '检查并提交' : '下一题';
+
+      renderQuestionDots();
+      updateProgressUI();
+    }
+
+    let autoAdvanceTimer = null;
+    function selectAnswer(q, val) {
+      state.answers[q.id] = val;
+      saveState();
+      document.getElementById('quizInlineAlert').classList.add('hidden');
+      renderQuestion();
+
+      const qs = getActiveQuestions();
+      if (state.currentIndex < qs.length - 1) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = setTimeout(() => {
+          if (state.view === 'quiz' && state.currentIndex < qs.length - 1) {
+            state.currentIndex += 1;
+            renderQuestion();
+          }
+        }, 230);
+      }
+    }
+
+    function nextOrReview() {
+      clearTimeout(autoAdvanceTimer);
+      const qs = getActiveQuestions();
+      if (state.currentIndex < qs.length - 1) {
+        state.currentIndex += 1;
+        renderQuestion();
+      } else {
+        openPreSubmitView();
+      }
+    }
+
+    // ---------------- 八、提交前答案检查视图 ----------------
+    function openPreSubmitView() {
+      state.preFilter = 'all';
+      renderPreSubmitContent();
+      switchView('preSubmit');
+    }
+
+    function formatUserAnswer(q, val) {
+      if (val === undefined) return { label: '未作答', cls: 'text-rose-600 dark:text-rose-400 font-semibold' };
+      if (q.type === 'attitude') {
+        const opt = LIKERT_SCALE.find(o => o.value === val);
+        return { label: opt ? opt.label : String(val), cls: 'text-slate-800 dark:text-slate-100 font-medium' };
+      }
+      if (val === 'E') {
+        return { label: 'E · 视情况而定（条件性）', cls: 'text-amber-700 dark:text-amber-300 font-medium' };
+      }
+      const opt = q.options.find(o => o.key === val);
+      return { label: `${val} · ${opt ? opt.text.slice(0, 22) + (opt.text.length > 22 ? '…' : '') : ''}`, cls: 'text-indigo-700 dark:text-indigo-300 font-medium' };
+    }
+
+    function renderPreSubmitContent() {
+      const qs = getActiveQuestions();
+      const unanswered = qs.filter(q => state.answers[q.id] === undefined).length;
+      const condE = qs.filter(q => state.answers[q.id] === 'E').length;
+      const answered = qs.length - unanswered;
+
+      document.getElementById('preReviewStats').innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 tabular-nums">已答 ${answered}/${qs.length}</span>
+        <span class="px-2.5 py-1 rounded-lg ${unanswered > 0 ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'} tabular-nums">未答 ${unanswered}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 tabular-nums">视情况而定(E) ${condE}</span>
+      `;
+
+      const filters = [
+        { k: 'all', label: `全部 (${qs.length})` },
+        { k: 'unanswered', label: `未作答 (${unanswered})` },
+        { k: 'conditional', label: `视情况而定 (${condE})` },
+        { k: 'econ', label: '经济轴' },
+        { k: 'auth', label: '权力轴' },
+        { k: 'cult', label: '民生轴' }
+      ];
+
+      const filterBar = document.getElementById('preReviewFilters');
+      filterBar.innerHTML = filters.map(f => {
+        const active = state.preFilter === f.k;
+        return `<button type="button" data-f="${f.k}" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${active ? 'bg-slate-900 dark:bg-indigo-600 text-white border-transparent' : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}">${f.label}</button>`;
+      }).join('');
+      filterBar.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          state.preFilter = b.dataset.f;
+          renderPreSubmitContent();
+        });
+      });
+
+      const filtered = qs.map((q, idx) => ({ q, idx })).filter(({ q }) => {
+        const val = state.answers[q.id];
+        if (state.preFilter === 'unanswered') return val === undefined;
+        if (state.preFilter === 'conditional') return val === 'E';
+        if (['econ', 'auth', 'cult'].includes(state.preFilter)) return q.axis === state.preFilter;
+        return true;
+      });
+
+      const listEl = document.getElementById('preReviewList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="col-span-full py-10 text-center text-sm text-slate-400">当前筛选条件下没有题目。</div>';
+      } else {
+        listEl.innerHTML = filtered.map(({ q, idx }) => {
+          const val = state.answers[q.id];
+          const fmt = formatUserAnswer(q, val);
+          const meta = AXES_META[q.axis];
+          return `
+            <button type="button" data-jump="${idx}" class="text-left p-3.5 rounded-2xl border transition-all hover:shadow-sm ${val === undefined ? 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/60' : 'bg-slate-50/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 hover:border-slate-400'}">
+              <div class="flex items-center justify-between gap-2 text-[11px] mb-1">
+                <span class="font-semibold tabular-nums text-slate-500">Q${idx + 1} · ${meta.name} · ${q.type === 'attitude' ? '态度' : '情景'}</span>
+                <span class="text-indigo-600 dark:text-indigo-400">点击修改 →</span>
+              </div>
+              <div class="text-xs text-slate-700 dark:text-slate-300 line-clamp-2 mb-1.5">${q.text}</div>
+              <div class="text-xs ${fmt.cls}">${fmt.label}</div>
+            </button>
+          `;
+        }).join('');
+        listEl.querySelectorAll('button[data-jump]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.currentIndex = Number(btn.dataset.jump);
+            switchView('quiz');
+            renderQuestion();
+          });
+        });
+      }
+
+      document.getElementById('preReviewWarning').classList.add('hidden');
+      updateProgressUI();
+    }
+
+    function attemptFinalSubmit() {
+      const qs = getActiveQuestions();
+      const firstEmpty = qs.findIndex(q => state.answers[q.id] === undefined);
+      if (firstEmpty !== -1) {
+        const missing = qs.filter(q => state.answers[q.id] === undefined).length;
+        const warn = document.getElementById('preReviewWarning');
+        warn.textContent = `尚有 ${missing} 道题目未作答（最早一道为第 ${firstEmpty + 1} 题），请全部作答后再生成测评报告。`;
+        warn.classList.remove('hidden');
+        state.preFilter = 'unanswered';
+        renderPreSubmitContent();
+        warn.classList.remove('hidden');
+        return;
+      }
+      const result = computeResult();
+      state.lastResult = result;
+      renderResultPage(result);
+      switchView('result');
+      requestAnimationFrame(() => {
+        renderRadarChart(result);
+        renderScatterPlot(result);
+      });
+    }
+
+    // ---------------- 九、透明、可复现的核心评分算法 ----------------
+    function computeResult() {
+      const qs = getActiveQuestions();
+      const axisStats = {
+        econ: { sum: 0, maxActive: 0, maxTotal: 0, eCount: 0, neutralCount: 0, totalItems: 0 },
+        auth: { sum: 0, maxActive: 0, maxTotal: 0, eCount: 0, neutralCount: 0, totalItems: 0 },
+        cult: { sum: 0, maxActive: 0, maxTotal: 0, eCount: 0, neutralCount: 0, totalItems: 0 }
+      };
+
+      qs.forEach(q => {
+        const st = axisStats[q.axis];
+        const ans = state.answers[q.id];
+        st.totalItems += 1;
+        st.maxTotal += 2; // 每题最大绝对分值均为 2
+
+        if (q.type === 'attitude') {
+          const raw = typeof ans === 'number' ? ans : 0;
+          if (raw === 0) st.neutralCount += 1;
+          st.sum += raw * q.polarity; // 正向乘+1，反向乘-1
+          st.maxActive += 2;
+        } else {
+          if (ans === 'E') {
+            // 严格执行：E 不赋予方向分，也不纳入方向分母，仅降低确定性贡献
+            st.eCount += 1;
+          } else {
+            const opt = q.options.find(o => o.key === ans);
+            if (opt && typeof opt.score === 'number') {
+              st.sum += opt.score;
+              st.maxActive += 2;
+            }
+          }
+        }
+      });
+
+      const scores = {};
+      const certainties = {};
+      ['econ', 'auth', 'cult'].forEach(axis => {
+        const st = axisStats[axis];
+        scores[axis] = st.maxActive > 0
+          ? clamp(Math.round(((st.sum / st.maxActive) * 100) * 10) / 10, -100, 100)
+          : 0;
+        certainties[axis] = st.maxTotal > 0
+          ? Math.round((st.maxActive / st.maxTotal) * 100)
+          : 0;
+      });
+
+      const overallCertainty = Math.round((certainties.econ + certainties.auth + certainties.cult) / 3);
+      const totalE = axisStats.econ.eCount + axisStats.auth.eCount + axisStats.cult.eCount;
+      const userVec = [scores.econ, scores.auth, scores.cult];
+
+      // 三维欧几里得距离及相似度百分比
+      const ranked = IDEOLOGIES.map(item => {
+        const de = userVec[0] - item.vector[0];
+        const da = userVec[1] - item.vector[1];
+        const dc = userVec[2] - item.vector[2];
+        const dist = Math.sqrt(de * de + da * da + dc * dc);
+        const similarity = clamp((1 - dist / D_MAX) * 100, 0, 100);
+        return {
+          ...item,
+          dist: Math.round(dist * 10) / 10,
+          similarity: Math.round(similarity * 10) / 10
+        };
+      }).sort((a, b) => a.dist - b.dist || a.id.localeCompare(b.id));
+
+      return {
+        mode: state.mode,
+        totalQuestions: qs.length,
+        userVec,
+        scores,
+        certainties,
+        overallCertainty,
+        axisStats,
+        totalE,
+        ranked,
+        top3: ranked.slice(0, 3),
+        bottom3: ranked.slice(-3).reverse() // 最远排在前面展示
+      };
+    }
+
+    // 针对每一轴的文字解释函数（基于精确分值区间）
+    function getAxisNarrative(axis, score, cert) {
+      let band = '';
+      if (axis === 'econ') {
+        if (score >= 60) band = '显著偏向自由市场、私有产权与竞争定价。你信任价格信号与私人激励的效率，倾向于尽量缩小税负与行政管制范围。';
+        else if (score >= 25) band = '温和偏向市场与企业自主。你在认可市场配置优势的同时，往往保留了反垄断规则、底线保障或稳健财政纪律的空间。';
+        else if (score > -25) band = '处于混合经济中间地带。你不把市场或政府视作绝对解法，更倾向按具体领域（如消费品与公共服务）分别权衡效率与公平。';
+        else if (score > -60) band = '温和偏向再分配与公共保障。你支持在市场活力基础上利用累进税制、劳动保护和普遍公共服务缓和收入差距。';
+        else band = '显著偏向公有共享、强再分配与宏观调节。你认为关键资源与基础民生应优先服从公共福祉而非商业利润驱动。';
+      } else if (axis === 'auth') {
+        if (score >= 60) band = '显著重视集中统筹、强执行力与公共秩序。你认为面对复杂挑战或风险时，统一高效的行政调度比漫长分散博弈更可靠。';
+        else if (score >= 25) band = '温和偏向稳定秩序与规则权威。你在维护基本程序的同时，认可公共机构在安全、危机管理及跨区域协调上拥有必要权限。';
+        else if (score > -25) band = '处于自由与秩序的平衡区间。你在重视法治监督、个人权利与必要的行政协调效率之间寻找动态折中。';
+        else if (score > -60) band = '温和偏向分权制衡与个人自由。你强调公权力透明问责、地方社区自治以及对少数表达与隐私边界的制度保护。';
+        else band = '显著偏向高度分权、自治与限权原则。你对自上而下的集中管控与广泛监控保持高度警惕，更信赖公民自愿协商与基层决策。';
+      } else {
+        if (score >= 60) band = '显著重视社会传统、文化延续与家庭共同体规范。你相信历时沉淀的道德与习俗能提供稳固归属，对激进文化重塑持审慎立场。';
+        else if (score >= 25) band = '温和偏向稳健传承与共同认同。你在适应现代变化时重视保留核心伦理、家庭照料责任与渐进改良节奏。';
+        else if (score > -25) band = '处于传统与变革的温和调和区间。你既尊重既有文化记忆与礼仪秩序，也对不伤害他人的多元选择保持一定弹性。';
+        else if (score > -60) band = '温和偏向多元包容与社会革新。你支持个人生活方式自主、机会平权以及以现代公共服务分担传统家庭照料压力。';
+        else band = '显著偏向文化多元、价值进步与个体高度自主。你主张积极更新过时社会成见，为不同背景、路径与创新表达创造平等空间。';
+      }
+      if (cert < 60) {
+        band += `（提示：你在该轴选择了较多「视情况而定」，方向确定性为 ${cert}%，上述位置主要反映已作明确表态的题目。）`;
+      }
+      return band;
+    }
+
+    // 跨轴综合政治立场特点总结（纯确定性规则）
+    function buildSummaryParagraphs(r) {
+      const { econ, auth, cult } = r.scores;
+      const top = r.top3[0];
+      const second = r.top3[1];
+      const gap = Math.round((top.similarity - second.similarity) * 10) / 10;
+
+      const p1 = `从三维空间落点 ${formatVec(r.userVec)} 来看，你的政策偏好在几何距离上最接近「${top.name}（${top.en}）」（相似度 ${top.similarity}%，欧氏距离 d=${top.dist}），其次是「${second.name}」（${second.similarity}%）。${gap <= 3.0 ? '两者差距不超过 3 个百分点，表明你的立场呈现出明显的跨学派过渡或复合特征。' : `前两者拉开了 ${gap}% 的区分度，主轴特征相对清晰。`}`;
+
+      let pattern = '';
+      if (econ >= 20 && auth <= -20) {
+        pattern = '你在经济上青睐市场活力与产权自主，同时在治理上重视限权与分权自由——这属于典型的“自由主义/反干预组合”，强调尽量降低强制力对经济与个人的束缚。';
+      } else if (econ >= 20 && auth >= 20) {
+        pattern = '你兼顾了市场竞争效率与强秩序/规则执行力——这一组合常强调稳定法治、宏观统筹或战略产业竞争力，而非无政府式的放任。';
+      } else if (econ <= -20 && auth <= -20) {
+        pattern = '你在经济上支持公平再分配与公共共享，同时在权力上倾向分散自治与强监督——这是重视“民主参与与社会公平并行”的反集权左翼/社民谱系特征。';
+      } else if (econ <= -20 && auth >= 20) {
+        pattern = '你在经济上支持强有力的公共保障与资源统筹，同时在治理上接受集中高效的协调机构——这种组合更关注跨区域执行力与消除无序分化。';
+      } else {
+        pattern = '你的经济或权力维度至少有一项落在温和中间区域，体现出较强的议题务实性——即更倾向针对具体公共问题寻找制度平衡，而非套用单一教条。';
+      }
+
+      const cultNote = cult <= -25
+        ? '在民生与文化层面，你更注重开放多元与个人自主，容易支持通过制度更新与公共服务减少背景束缚。'
+        : cult >= 25
+        ? '在民生与文化层面，你更注重共同体延续、家庭责任与稳健渐进节奏，警惕剧烈变动侵蚀社会信任。'
+        : '在民生与文化层面，你保持着对传统积累与现代多元的双重考量，未出现极端单边倾斜。';
+
+      const certNote = r.totalE > 0
+        ? `此外，你在情景题中共选择了 ${r.totalE} 次「视情况而定 (E)」，整体确定性为 ${r.overallCertainty}%。这种审慎表态在现实公共决策中并不少见，说明你在面对具体情境时注重前提条件与边界约束。`
+        : '本次作答你在全部情景题中都给出了明确方向选择（整体确定性 100%），各轴坐标均基于完整题目集合测算。';
+
+      return [p1, pattern + ' ' + cultNote, certNote];
+    }
+
+    // ---------------- 十、渲染测评结果报告页 ----------------
+    function renderResultPage(r) {
+      const top = r.top3[0];
+      const second = r.top3[1];
+      const closeTies = r.ranked.filter(item => top.similarity - item.similarity <= 3.0);
+
+      document.getElementById('resModeBadge').textContent = r.mode === 'full' ? `完整版 · ${r.totalQuestions} 题` : `极速版 · ${r.totalQuestions} 题`;
+      const certBadge = document.getElementById('resCertaintyBadge');
+      certBadge.textContent = `整体确定性 ${r.overallCertainty}%`;
+      certBadge.className = `px-2.5 py-1 rounded-full tabular-nums border ${r.overallCertainty >= 75 ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/60' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/60'}`;
+
+      document.getElementById('resPrimaryName').textContent = top.name;
+      document.getElementById('resPrimaryEn').textContent = top.en;
+      document.getElementById('resPrimaryScore').textContent = `${top.similarity.toFixed(1)}%`;
+      document.getElementById('resPrimaryDist').textContent = top.dist.toFixed(1);
+      document.getElementById('resPrimaryCore').textContent = top.core;
+      document.getElementById('resPrimaryTier').textContent = `理论层级：${top.tier}`;
+      document.getElementById('resPrimaryOrigin').textContent = `思想渊源：${top.origin}`;
+      document.getElementById('resPrimaryEconText').textContent = top.econPos;
+      document.getElementById('resPrimaryAuthText').textContent = top.authPos;
+      document.getElementById('resPrimaryCultText').textContent = top.cultPos;
+
+      document.getElementById('resVecEcon').textContent = `${formatSigned(r.scores.econ)} / ${formatSigned(top.vector[0])}`;
+      document.getElementById('resVecAuth').textContent = `${formatSigned(r.scores.auth)} / ${formatSigned(top.vector[1])}`;
+      document.getElementById('resVecCult').textContent = `${formatSigned(r.scores.cult)} / ${formatSigned(top.vector[2])}`;
+
+      const tieBanner = document.getElementById('resTieBanner');
+      if (closeTies.length >= 2) {
+        tieBanner.textContent = `相近立场提示：你的坐标与 ${closeTies.map(i => `「${i.name}」(${i.similarity.toFixed(1)}%)`).join('、')} 均高度接近（差距 ≤ 3.0%）。建议结合下方三轴解读与区别对照综合理解，而不将结果视作单一排他标签。`;
+        tieBanner.classList.remove('hidden');
+      } else {
+        tieBanner.classList.add('hidden');
+      }
+
+      document.getElementById('resECountNote').textContent = `情景题「视情况而定 (E)」共选择 ${r.totalE} 次`;
+
+      // 三轴详条与文字解读
+      const axisEl = document.getElementById('axisDetailsContainer');
+      axisEl.innerHTML = ['econ', 'auth', 'cult'].map(k => {
+        const meta = AXES_META[k];
+        const s = r.scores[k];
+        const c = r.certainties[k];
+        const st = r.axisStats[k];
+        const pctLeft = clamp(((s + 100) / 200) * 100, 0, 100);
+        const barColor = k === 'econ' ? 'bg-econ-500' : k === 'auth' ? 'bg-auth-500' : 'bg-cult-500';
+        const textColor = k === 'econ' ? 'text-econ-600 dark:text-econ-400' : k === 'auth' ? 'text-auth-600 dark:text-auth-400' : 'text-cult-600 dark:text-cult-400';
+
+        return `
+          <div class="rounded-2xl bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-serif font-bold text-base">${meta.name}</span>
+                <span class="text-xs text-slate-400">${meta.en}</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs tabular-nums">
+                <span class="font-mono text-base font-bold ${textColor}">${formatSigned(s)}</span>
+                <span class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">确定性 ${c}%（E×${st.eCount}）</span>
+              </div>
+            </div>
+            <div class="relative h-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div class="absolute left-1/2 top-0 bottom-0 w-px bg-slate-400/70 z-10"></div>
+              <div class="absolute top-0 bottom-0 ${barColor} opacity-85 transition-all duration-700" style="left: ${Math.min(50, pctLeft)}%; width: ${Math.abs(pctLeft - 50)}%;"></div>
+              <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-slate-900 dark:bg-white border-2 border-white dark:border-slate-900 shadow z-20 transition-all duration-700" style="left: ${pctLeft}%;"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>-100 ${meta.negLabel}</span>
+              <span class="text-right">${meta.posLabel} +100</span>
+            </div>
+            <p class="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pt-1">${getAxisNarrative(k, s, c)}</p>
+          </div>
+        `;
+      }).join('');
+
+      // Top 3 与 Bottom 3 卡片
+      document.getElementById('top3Container').innerHTML = r.top3.map((item, i) => `
+        <div class="rounded-2xl p-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-semibold text-sm flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-indigo-600 text-white text-[11px] flex items-center justify-center tabular-nums">${i + 1}</span>
+              <span>${item.name}</span>
+              <span class="text-[11px] font-normal text-slate-400 hidden sm:inline">${item.en}</span>
+            </div>
+            <span class="font-mono text-sm font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">${item.similarity.toFixed(1)}%</span>
+          </div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">向量 ${formatVec(item.vector)} · 距离 d=${item.dist.toFixed(1)} · ${item.tier}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('bottom3Container').innerHTML = r.bottom3.map((item, i) => `
+        <div class="rounded-2xl p-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-semibold text-sm flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] flex items-center justify-center tabular-nums">${32 - i}</span>
+              <span>${item.name}</span>
+              <span class="text-[11px] font-normal text-slate-400 hidden sm:inline">${item.en}</span>
+            </div>
+            <span class="font-mono text-sm font-bold text-slate-500 dark:text-slate-400 tabular-nums">${item.similarity.toFixed(1)}%</span>
+          </div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">向量 ${formatVec(item.vector)} · 距离 d=${item.dist.toFixed(1)} · ${item.tier}</div>
+        </div>
+      `).join('');
+
+      // 与相近政治主义的区别
+      const neighbors = r.ranked.slice(1, 3);
+      document.getElementById('distinctionContainer').innerHTML = `
+        <div class="rounded-2xl p-4 bg-indigo-50/60 dark:bg-indigo-950/25 border border-indigo-100 dark:border-indigo-900/40 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+          <strong class="text-indigo-700 dark:text-indigo-300">主匹配「${top.name}」的边界说明：</strong>${top.diff}
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${neighbors.map(n => {
+            const dE = n.vector[0] - top.vector[0];
+            const dA = n.vector[1] - top.vector[1];
+            const dC = n.vector[2] - top.vector[2];
+            return `
+              <div class="rounded-2xl p-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <strong class="text-sm text-slate-900 dark:text-slate-100">${top.name} vs ${n.name}</strong>
+                  <span class="font-mono text-[11px] text-slate-500 tabular-nums">Δ ${formatVec([dE, dA, dC])}</span>
+                </div>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${n.diff}</p>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      // 总结文本
+      document.getElementById('profileSummaryContainer').innerHTML = buildSummaryParagraphs(r).map(p => `<p>${p}</p>`).join('');
+
+      // 升级按钮仅在极速版显示
+      document.getElementById('upgradeToFullBtn').classList.toggle('hidden', r.mode === 'full');
+
+      // 渲染 32 排行榜
+      document.getElementById('rankingSearchInput').value = '';
+      renderRanking32(r.ranked, '');
+    }
+
+    function renderRanking32(ranked, query) {
+      const q = (query || '').trim().toLowerCase();
+      const filtered = ranked.map((item, idx) => ({ item, rank: idx + 1 }))
+        .filter(({ item }) => !q || item.name.toLowerCase().includes(q) || item.en.toLowerCase().includes(q) || item.origin.toLowerCase().includes(q));
+
+      const wrap = document.getElementById('ranking32Container');
+      if (filtered.length === 0) {
+        wrap.innerHTML = '<div class="py-8 text-center text-sm text-slate-400">未找到匹配的政治主义。</div>';
+        return;
+      }
+
+      wrap.innerHTML = filtered.map(({ item, rank }) => `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/35 overflow-hidden">
+          <button type="button" data-acc="${item.id}" class="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors">
+            <span class="w-6 text-xs font-bold tabular-nums ${rank <= 3 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}">${String(rank).padStart(2, '0')}</span>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-xs sm:text-sm font-semibold truncate">${item.name} <span class="text-[11px] font-normal text-slate-400 hidden sm:inline">${item.en}</span></span>
+                <span class="text-xs font-mono font-bold tabular-nums shrink-0">${item.similarity.toFixed(1)}% <span class="text-[10px] font-normal text-slate-400 hidden sm:inline">d=${item.dist.toFixed(1)}</span></span>
+              </div>
+              <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full ${rank === 1 ? 'bg-indigo-600' : rank <= 3 ? 'bg-indigo-400' : 'bg-slate-400 dark:bg-slate-600'} transition-all" style="width: ${item.similarity}%;"></div>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="rank-body-${item.id}" class="hidden px-4 pb-4 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 space-y-2 leading-relaxed">
+            <div class="flex flex-wrap gap-2 text-[11px]">
+              <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">向量 ${formatVec(item.vector)}</span>
+              <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">${item.tier}</span>
+              <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">渊源：${item.origin}</span>
+            </div>
+            <p>${item.core}</p>
+            <p><strong>经济：</strong>${item.econPos} ｜ <strong>权力：</strong>${item.authPos} ｜ <strong>民生：</strong>${item.cultPos}</p>
+            <p class="text-indigo-700 dark:text-indigo-300"><strong>区别辨析：</strong>${item.diff}</p>
+          </div>
+        </div>
+      `).join('');
+
+      wrap.querySelectorAll('button[data-acc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const body = document.getElementById(`rank-body-${btn.dataset.acc}`);
+          const arrow = btn.querySelector('.acc-arrow');
+          const open = body.classList.contains('hidden');
+          body.classList.toggle('hidden', !open);
+          arrow.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+        });
+      });
+    }
+
+    // ---------------- 十一、D3.js 雷达图与二维政治坐标散点图 ----------------
+    function renderRadarChart(r) {
+      const container = document.getElementById('radarChartContainer');
+      container.innerHTML = '';
+      if (typeof d3 === 'undefined') {
+        container.innerHTML = '<div class="text-xs text-slate-400">雷达图库加载受限，请参考上方三轴得分条。</div>';
+        return;
+      }
+
+      try {
+        const isDark = document.documentElement.classList.contains('dark');
+        const size = Math.max(250, Math.min(container.clientWidth || 320, 340));
+        const margin = 48;
+        const radius = (size - margin * 2) / 2;
+        const top = r.top3[0];
+
+        // 构造六极对称展开（正负两端各自强度）或三轴三角（映射 [-100,100] -> [0,100]）
+        const userPoints = state.radarMode === 'hex'
+          ? [
+              { label: '市场自由', val: clamp((r.scores.econ + 100) / 2, 0, 100) },
+              { label: '集中统筹', val: clamp((r.scores.auth + 100) / 2, 0, 100) },
+              { label: '传统延续', val: clamp((r.scores.cult + 100) / 2, 0, 100) },
+              { label: '再分配公有', val: clamp((-r.scores.econ + 100) / 2, 0, 100) },
+              { label: '分权自由', val: clamp((-r.scores.auth + 100) / 2, 0, 100) },
+              { label: '多元革新', val: clamp((-r.scores.cult + 100) / 2, 0, 100) }
+            ]
+          : [
+              { label: '经济(市场)', val: clamp((r.scores.econ + 100) / 2, 0, 100) },
+              { label: '权力(集中)', val: clamp((r.scores.auth + 100) / 2, 0, 100) },
+              { label: '民生(传统)', val: clamp((r.scores.cult + 100) / 2, 0, 100) }
+            ];
+
+        const topPoints = state.radarMode === 'hex'
+          ? [
+              { val: clamp((top.vector[0] + 100) / 2, 0, 100) },
+              { val: clamp((top.vector[1] + 100) / 2, 0, 100) },
+              { val: clamp((top.vector[2] + 100) / 2, 0, 100) },
+              { val: clamp((-top.vector[0] + 100) / 2, 0, 100) },
+              { val: clamp((-top.vector[1] + 100) / 2, 0, 100) },
+              { val: clamp((-top.vector[2] + 100) / 2, 0, 100) }
+            ]
+          : [
+              { val: clamp((top.vector[0] + 100) / 2, 0, 100) },
+              { val: clamp((top.vector[1] + 100) / 2, 0, 100) },
+              { val: clamp((top.vector[2] + 100) / 2, 0, 100) }
+            ];
+
+        const svg = d3.select(container).append('svg')
+          .attr('viewBox', `0 0 ${size} ${size}`)
+          .attr('class', 'w-full max-w-[340px] h-auto overflow-visible');
+
+        const g = svg.append('g').attr('transform', `translate(${size / 2},${size / 2})`);
+        const n = userPoints.length;
+        const angleSlice = (Math.PI * 2) / n;
+        const rScale = d3.scaleLinear().domain([0, 100]).range([0, radius]);
+        const gridColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)';
+
+        [25, 50, 75, 100].forEach(lvl => {
+          const pts = userPoints.map((_, i) => {
+            const a = i * angleSlice - Math.PI / 2;
+            return `${rScale(lvl) * Math.cos(a)},${rScale(lvl) * Math.sin(a)}`;
+          }).join(' ');
+          g.append('polygon')
+            .attr('points', pts)
+            .attr('fill', lvl === 50 ? (isDark ? 'rgba(255,255,255,0.02)' : 'rgba(15,23,42,0.02)') : 'none')
+            .attr('stroke', gridColor)
+            .attr('stroke-dasharray', lvl === 50 ? '3,3' : 'none');
+        });
+
+        userPoints.forEach((d, i) => {
+          const a = i * angleSlice - Math.PI / 2;
+          g.append('line').attr('x1', 0).attr('y1', 0)
+            .attr('x2', rScale(100) * Math.cos(a)).attr('y2', rScale(100) * Math.sin(a))
+            .attr('stroke', gridColor);
+
+          const lx = rScale(124) * Math.cos(a);
+          const ly = rScale(124) * Math.sin(a);
+          g.append('text')
+            .attr('x', lx).attr('y', ly).attr('dy', '0.35em')
+            .attr('text-anchor', Math.abs(Math.cos(a)) < 0.2 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end')
+            .attr('fill', isDark ? '#CBD5E1' : '#334155')
+            .style('font-size', '10.5px').style('font-weight', '600')
+            .text(d.label);
+        });
+
+        const line = d3.lineRadial()
+          .radius(d => rScale(d.val))
+          .angle((_, i) => i * angleSlice)
+          .curve(d3.curveLinearClosed);
+
+        // 理论轮廓虚线
+        g.append('path').datum(topPoints).attr('d', line)
+          .attr('fill', 'none').attr('stroke', '#F59E0B')
+          .attr('stroke-width', 2).attr('stroke-dasharray', '4,3');
+
+        // 用户轮廓实心
+        g.append('path').datum(userPoints).attr('d', line)
+          .attr('fill', isDark ? 'rgba(99,102,241,0.32)' : 'rgba(79,70,229,0.22)')
+          .attr('stroke', isDark ? '#818CF8' : '#4F46E5')
+          .attr('stroke-width', 2.2);
+
+        userPoints.forEach((d, i) => {
+          const a = i * angleSlice - Math.PI / 2;
+          g.append('circle')
+            .attr('cx', rScale(d.val) * Math.cos(a)).attr('cy', rScale(d.val) * Math.sin(a))
+            .attr('r', 4).attr('fill', isDark ? '#818CF8' : '#4F46E5')
+            .attr('stroke', isDark ? '#171A21' : '#FFFFFF').attr('stroke-width', 1.5);
+        });
+      } catch (e) {
+        container.innerHTML = '<div class="text-xs text-slate-400">雷达图绘制异常。</div>';
+      }
+    }
+
+    function renderScatterPlot(r) {
+      const container = document.getElementById('scatterChartContainer');
+      const tip = document.getElementById('scatterTooltip');
+      container.innerHTML = '';
+      if (typeof d3 === 'undefined') {
+        container.innerHTML = '<div class="text-xs text-slate-400">散点图库加载受限。</div>';
+        return;
+      }
+
+      try {
+        const isDark = document.documentElement.classList.contains('dark');
+        const planeCfg = {
+          'econ-auth': { xi: 0, yi: 1, xLeft: '← 公有/再分配', xRight: '市场/私有 →', yBot: '分权/自由', yTop: '集中/秩序' },
+          'econ-cult': { xi: 0, yi: 2, xLeft: '← 公有/再分配', xRight: '市场/私有 →', yBot: '多元/革新', yTop: '传统/规范' },
+          'auth-cult': { xi: 1, yi: 2, xLeft: '← 分权/自由', xRight: '集中/秩序 →', yBot: '多元/革新', yTop: '传统/规范' }
+        }[state.scatterPlane];
+
+        const w = Math.max(300, Math.min(container.clientWidth || 460, 520));
+        const h = Math.round(w * 0.72);
+        const pad = { top: 26, right: 26, bottom: 32, left: 32 };
+        const iw = w - pad.left - pad.right;
+        const ih = h - pad.top - pad.bottom;
+
+        const x = d3.scaleLinear().domain([-105, 105]).range([0, iw]);
+        const y = d3.scaleLinear().domain([-105, 105]).range([ih, 0]);
+
+        const svg = d3.select(container).append('svg')
+          .attr('viewBox', `0 0 ${w} ${h}`)
+          .attr('class', 'w-full max-w-[520px] h-auto');
+
+        const g = svg.append('g').attr('transform', `translate(${pad.left},${pad.top})`);
+
+        // 象限淡背景
+        const quadAlpha = isDark ? 0.035 : 0.04;
+        g.append('rect').attr('x', 0).attr('y', 0).attr('width', iw / 2).attr('height', ih / 2).attr('fill', `rgba(239,68,68,${quadAlpha})`);
+        g.append('rect').attr('x', iw / 2).attr('y', 0).attr('width', iw / 2).attr('height', ih / 2).attr('fill', `rgba(59,130,246,${quadAlpha})`);
+        g.append('rect').attr('x', 0).attr('y', ih / 2).attr('width', iw / 2).attr('height', ih / 2).attr('fill', `rgba(16,185,129,${quadAlpha})`);
+        g.append('rect').attr('x', iw / 2).attr('y', ih / 2).attr('width', iw / 2).attr('height', ih / 2).attr('fill', `rgba(245,158,11,${quadAlpha})`);
+
+        // 边框与中轴十字线
+        const lineColor = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.15)';
+        g.append('rect').attr('width', iw).attr('height', ih).attr('fill', 'none').attr('stroke', lineColor).attr('rx', 10);
+        g.append('line').attr('x1', x(0)).attr('y1', 0).attr('x2', x(0)).attr('y2', ih).attr('stroke', lineColor).attr('stroke-dasharray', '4,4');
+        g.append('line').attr('x1', 0).attr('y1', y(0)).attr('x2', iw).attr('y2', y(0)).attr('stroke', lineColor).attr('stroke-dasharray', '4,4');
+
+        // 轴标签
+        const lblColor = isDark ? '#94A3B8' : '#475569';
+        g.append('text').attr('x', 4).attr('y', ih + 20).attr('fill', lblColor).style('font-size', '10px').text(planeCfg.xLeft);
+        g.append('text').attr('x', iw - 4).attr('y', ih + 20).attr('text-anchor', 'end').attr('fill', lblColor).style('font-size', '10px').text(planeCfg.xRight);
+        g.append('text').attr('x', iw / 2).attr('y', -10).attr('text-anchor', 'middle').attr('fill', lblColor).style('font-size', '10.5px').style('font-weight', '600').text(planeCfg.yTop);
+        g.append('text').attr('x', iw / 2).attr('y', ih + 20).attr('text-anchor', 'middle').attr('fill', lblColor).style('font-size', '10px').text(planeCfg.yBot);
+
+        const groupColors = {
+          market_lib: '#D97706',
+          left_eco: '#0D9488',
+          cons_comm: '#6366F1',
+          state_gov: '#64748B'
+        };
+
+        const topIds = new Set(r.top3.map(i => i.id));
+
+        // 绘出 32 种政治主义圆点
+        r.ranked.forEach(item => {
+          const cx = x(item.vector[planeCfg.xi]);
+          const cy = y(item.vector[planeCfg.yi]);
+          const isTop = topIds.has(item.id);
+          const isFirst = item.id === r.top3[0].id;
+
+          g.append('circle')
+            .attr('cx', cx).attr('cy', cy)
+            .attr('r', isFirst ? 6.5 : isTop ? 5 : 3.8)
+            .attr('fill', groupColors[item.group])
+            .attr('opacity', isTop ? 1 : 0.72)
+            .attr('stroke', isFirst ? (isDark ? '#FFFFFF' : '#0F172A') : 'none')
+            .attr('stroke-width', isFirst ? 1.8 : 0)
+            .style('cursor', 'pointer')
+            .on('mouseenter click', () => {
+              tip.textContent = `【${item.name} · ${item.en}】匹配度 ${item.similarity.toFixed(1)}%（d=${item.dist.toFixed(1)}）｜ 三维向量 ${formatVec(item.vector)}`;
+            });
+
+          // 仅直接标注 Top 3 避免拥挤遮挡
+          if (isTop) {
+            g.append('text')
+              .attr('x', cx + (cx > iw - 75 ? -8 : 8))
+              .attr('y', cy + 3)
+              .attr('text-anchor', cx > iw - 75 ? 'end' : 'start')
+              .attr('fill', isDark ? '#F1F5F9' : '#0F172A')
+              .style('font-size', '9.5px').style('font-weight', '600')
+              .text(item.name);
+          }
+        });
+
+        // 用户投影位置（醒目双环坐标点）
+        const ux = x(r.userVec[planeCfg.xi]);
+        const uy = y(r.userVec[planeCfg.yi]);
+        g.append('circle').attr('cx', ux).attr('cy', uy).attr('r', 12)
+          .attr('fill', 'rgba(225,29,72,0.18)').attr('stroke', '#E11D48').attr('stroke-width', 1.4).attr('stroke-dasharray', '3,2');
+        g.append('circle').attr('cx', ux).attr('cy', uy).attr('r', 5)
+          .attr('fill', '#E11D48').attr('stroke', '#FFFFFF').attr('stroke-width', 2)
+          .style('cursor', 'pointer')
+          .on('mouseenter click', () => {
+            tip.textContent = `【你的当前位置】三维向量 ${formatVec(r.userVec)} ｜ 最接近：${r.top3[0].name}（${r.top3[0].similarity.toFixed(1)}%）`;
+          });
+      } catch (e) {
+        container.innerHTML = '<div class="text-xs text-slate-400">散点图绘制异常。</div>';
+      }
+    }
+
+    // ---------------- 十二、32 主义百科 & 运行时审计页面 ----------------
+    function renderEncyclopedia() {
+      const q = document.getElementById('encycSearchInput').value.trim().toLowerCase();
+      const grp = document.getElementById('encycGroupFilter').value;
+      const items = IDEOLOGIES.filter(i => {
+        const matchGrp = grp === 'all' || i.group === grp;
+        const matchQ = !q || i.name.toLowerCase().includes(q) || i.en.toLowerCase().includes(q) || i.origin.toLowerCase().includes(q) || i.core.toLowerCase().includes(q);
+        return matchGrp && matchQ;
+      });
+
+      document.getElementById('encycList').innerHTML = items.map(i => `
+        <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/45 p-5 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="font-serif font-bold text-base">${i.name}</h3>
+              <div class="text-[11px] text-slate-400">${i.en}</div>
+            </div>
+            <span class="font-mono text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">${formatVec(i.vector)}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${GROUP_NAMES[i.group]}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${i.tier}</span>
+          </div>
+          <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">${i.core}</p>
+          <div class="text-[11px] text-slate-600 dark:text-slate-400 space-y-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+            <p><strong>渊源：</strong>${i.origin}</p>
+            <p><strong>经济：</strong>${i.econPos}</p>
+            <p><strong>权力：</strong>${i.authPos}</p>
+            <p><strong>民生：</strong>${i.cultPos}</p>
+            <p class="text-indigo-700 dark:text-indigo-300"><strong>区别辨析：</strong>${i.diff}</p>
+          </div>
+        </article>
+      `).join('') || '<div class="col-span-full text-center py-8 text-sm text-slate-400">未匹配到任何政治主义条目。</div>';
+    }
+
+    function renderMethodologyAudit() {
+      // 动态计算所有 32 对向量的最小欧氏距离，确保无重叠
+      let minDist = Infinity;
+      let closestPair = ['', ''];
+      for (let i = 0; i < IDEOLOGIES.length; i++) {
+        for (let j = i + 1; j < IDEOLOGIES.length; j++) {
+          const a = IDEOLOGIES[i], b = IDEOLOGIES[j];
+          const d = Math.hypot(a.vector[0] - b.vector[0], a.vector[1] - b.vector[1], a.vector[2] - b.vector[2]);
+          if (d < minDist) {
+            minDist = d;
+            closestPair = [a.name, b.name];
+          }
+        }
+      }
+
+      const fullStats = ['econ', 'auth', 'cult'].map(ax => {
+        const atts = QUESTIONS.filter(q => q.axis === ax && q.type === 'attitude');
+        const scens = QUESTIONS.filter(q => q.axis === ax && q.type === 'scenario');
+        const qAtts = atts.filter(q => q.core);
+        const qScens = scens.filter(q => q.core);
+        return {
+          name: AXES_META[ax].name,
+          fullAtt: `${atts.filter(q => q.polarity === 1).length}:${atts.filter(q => q.polarity === -1).length}`,
+          fullScen: scens.length,
+          quickAtt: `${qAtts.filter(q => q.polarity === 1).length}:${qAtts.filter(q => q.polarity === -1).length}`,
+          quickScen: qScens.length
+        };
+      });
+
+      document.getElementById('liveAuditCards').innerHTML = [
+        { k: '政治主义数量', v: `${IDEOLOGIES.length} 种`, sub: '无重复 / 全具思想渊源' },
+        { k: '题库总量', v: `${QUESTIONS.length} / ${QUESTIONS.filter(q => q.core).length}`, sub: '完整版 / 极速版' },
+        { k: '最小向量间距', v: `d = ${minDist.toFixed(1)}`, sub: `${closestPair[0]} ↔ ${closestPair[1]}` },
+        { k: '重叠冲突检测', v: minDist >= 25 ? '通过 (0 重叠)' : '需核查', sub: '阈值要求 d ≥ 25' }
+      ].map(c => `
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-4">
+          <div class="text-[11px] text-slate-400">${c.k}</div>
+          <div class="font-serif text-lg sm:text-xl font-bold mt-0.5 tabular-nums">${c.v}</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" title="${c.sub}">${c.sub}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('vectorAuditTable').innerHTML = `
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <tr>
+              <th class="px-4 py-2.5">政治维度</th>
+              <th class="px-4 py-2.5">完整版态度题（正:反）</th>
+              <th class="px-4 py-2.5">完整版情景题</th>
+              <th class="px-4 py-2.5">极速版态度题（正:反）</th>
+              <th class="px-4 py-2.5">极速版情景题</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+            ${fullStats.map(s => `
+              <tr>
+                <td class="px-4 py-2.5 font-semibold">${s.name}</td>
+                <td class="px-4 py-2.5 tabular-nums">${s.fullAtt}</td>
+                <td class="px-4 py-2.5 tabular-nums">${s.fullScen} 题</td>
+                <td class="px-4 py-2.5 tabular-nums">${s.quickAtt}</td>
+                <td class="px-4 py-2.5 tabular-nums">${s.quickScen} 题</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // ---------------- 十三、报告导出（iFrame 兼容 execCommand） ----------------
+    function copyReport() {
+      const r = state.lastResult;
+      if (!r) return;
+      const lines = [
+        '【政治主义倾向测评报告】',
+        `模式：${r.mode === 'full' ? '完整版 60 题' : '极速版 30 题'} ｜ 整体确定性：${r.overallCertainty}%（条件性 E 共 ${r.totalE} 次）`,
+        `三维度坐标：经济 ${formatSigned(r.scores.econ)} ｜ 权力 ${formatSigned(r.scores.auth)} ｜ 民生 ${formatSigned(r.scores.cult)}`,
+        '',
+        `最高匹配：${r.top3[0].name}（${r.top3[0].en}）— 相似度 ${r.top3[0].similarity.toFixed(1)}%（d=${r.top3[0].dist.toFixed(1)}）`,
+        `最接近前三：${r.top3.map(i => `${i.name} ${i.similarity.toFixed(1)}%`).join(' / ')}`,
+        `匹配最低前三：${r.bottom3.map(i => `${i.name} ${i.similarity.toFixed(1)}%`).join(' / ')}`,
+        '',
+        '【32 种政治主义完整排行】',
+        ...r.ranked.map((i, idx) => `${idx + 1}. ${i.name} (${i.en}): ${i.similarity.toFixed(1)}% [d=${i.dist.toFixed(1)}, 向量 ${formatVec(i.vector)}]`)
+      ];
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = lines.join('\n');
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(ok ? '完整测评报告已复制到剪贴板！' : '复制未能自动完成，请手动选取。');
+      } catch (e) {
+        showToast('当前浏览器环境限制自动复制，建议截图保存。');
+      }
+    }
+
+    // ---------------- 十四、事件绑定 ----------------
+    function bindEvents() {
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        applyTheme(!document.documentElement.classList.contains('dark'));
+      });
+
+      document.getElementById('navHomeBtn').addEventListener('click', () => {
+        refreshIntroBanner();
+        switchView('intro');
+      });
+
+      const openEncyc = () => { renderEncyclopedia(); switchView('encyclopedia'); };
+      const openMethod = () => { renderMethodologyAudit(); switchView('methodology'); };
+
+      document.getElementById('navEncyclopediaBtn').addEventListener('click', openEncyc);
+      document.getElementById('introOpenEncycBtn').addEventListener('click', openEncyc);
+      document.getElementById('navMethodologyBtn').addEventListener('click', openMethod);
+      document.getElementById('introOpenMethodBtn').addEventListener('click', openMethod);
+
+      document.getElementById('encycBackBtn').addEventListener('click', () => switchView(state.previousView || 'intro'));
+      document.getElementById('methodBackBtn').addEventListener('click', () => switchView(state.previousView || 'intro'));
+
+      document.getElementById('encycSearchInput').addEventListener('input', renderEncyclopedia);
+      document.getElementById('encycGroupFilter').addEventListener('change', renderEncyclopedia);
+
+      document.getElementById('startFullBtn').addEventListener('click', () => startTest('full', false));
+      document.getElementById('startQuickBtn').addEventListener('click', () => startTest('quick', false));
+
+      document.getElementById('resumeBtn').addEventListener('click', () => {
+        const saved = loadSavedState();
+        if (!saved) return;
+        state.mode = saved.mode || 'full';
+        state.answers = saved.answers || {};
+        state.currentIndex = clamp(saved.currentIndex || 0, 0, getActiveQuestions().length - 1);
+        startTest(state.mode, true);
+      });
+
+      document.getElementById('discardSaveBtn').addEventListener('click', () => {
+        clearSavedState();
+        refreshIntroBanner();
+        showToast('已清除未完成的进度');
+      });
+
+      document.getElementById('prevBtn').addEventListener('click', () => {
+        clearTimeout(autoAdvanceTimer);
+        if (state.currentIndex > 0) {
+          state.currentIndex -= 1;
+          renderQuestion();
+        }
+      });
+
+      document.getElementById('nextBtn').addEventListener('click', nextOrReview);
+      document.getElementById('openPreReviewTopBtn').addEventListener('click', openPreSubmitView);
+      document.getElementById('backToQuizFromReviewBtn').addEventListener('click', () => {
+        switchView('quiz');
+        renderQuestion();
+      });
+      document.getElementById('confirmSubmitBtn').addEventListener('click', attemptFinalSubmit);
+
+      document.getElementById('savePauseBtn').addEventListener('click', () => {
+        saveState();
+        refreshIntroBanner();
+        switchView('intro');
+        showToast('当前进度已保存在本机');
+      });
+
+      // 雷达图切换模式
+      const setRadarMode = (mode) => {
+        state.radarMode = mode;
+        const hexBtn = document.getElementById('radarModeHexBtn');
+        const triBtn = document.getElementById('radarModeTriBtn');
+        const activeCls = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+        const idleCls = 'px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+        hexBtn.className = mode === 'hex' ? activeCls : idleCls;
+        triBtn.className = mode === 'tri' ? activeCls : idleCls;
+        if (state.lastResult) renderRadarChart(state.lastResult);
+      };
+      document.getElementById('radarModeHexBtn').addEventListener('click', () => setRadarMode('hex'));
+      document.getElementById('radarModeTriBtn').addEventListener('click', () => setRadarMode('tri'));
+
+      // 二维投影轴线切换
+      document.querySelectorAll('.plane-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.scatterPlane = btn.dataset.plane;
+          document.querySelectorAll('.plane-btn').forEach(b => {
+            b.className = b === btn
+              ? 'plane-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+              : 'plane-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+          });
+          if (state.lastResult) renderScatterPlot(state.lastResult);
+        });
+      });
+
+      document.getElementById('rankingSearchInput').addEventListener('input', e => {
+        if (state.lastResult) renderRanking32(state.lastResult.ranked, e.target.value);
+      });
+
+      document.getElementById('copyReportBtn').addEventListener('click', copyReport);
+      document.getElementById('editAnswersFromResultBtn').addEventListener('click', openPreSubmitView);
+
+      document.getElementById('upgradeToFullBtn').addEventListener('click', () => {
+        state.mode = 'full';
+        const firstEmpty = QUESTIONS.findIndex(q => state.answers[q.id] === undefined);
+        state.currentIndex = firstEmpty === -1 ? 0 : firstEmpty;
+        saveState();
+        switchView('quiz');
+        renderQuestion();
+        showToast('已保留原 30 题答案，请补齐其余 30 题');
+      });
+
+      // 内联重测确认（绝不使用 confirm()）
+      document.getElementById('retakeBtn').addEventListener('click', () => {
+        document.getElementById('retakeBtn').classList.add('hidden');
+        document.getElementById('retakeConfirmBox').classList.remove('hidden');
+        document.getElementById('retakeConfirmBox').classList.add('flex');
+      });
+      document.getElementById('retakeConfirmNo').addEventListener('click', () => {
+        document.getElementById('retakeConfirmBox').classList.add('hidden');
+        document.getElementById('retakeConfirmBox').classList.remove('flex');
+        document.getElementById('retakeBtn').classList.remove('hidden');
+      });
+      document.getElementById('retakeConfirmYes').addEventListener('click', () => {
+        clearSavedState();
+        state.answers = {};
+        state.currentIndex = 0;
+        state.lastResult = null;
+        document.getElementById('retakeConfirmBox').classList.add('hidden');
+        document.getElementById('retakeConfirmBox').classList.remove('flex');
+        document.getElementById('retakeBtn').classList.remove('hidden');
+        refreshIntroBanner();
+        switchView('intro');
+        showToast('已清空记录，可以重新开始测试');
+      });
+
+      // 键盘快捷操作
+      document.addEventListener('keydown', e => {
+        if (state.view !== 'quiz') return;
+        const q = getActiveQuestions()[state.currentIndex];
+        if (!q) return;
+        if (e.key === 'ArrowLeft' && state.currentIndex > 0) {
+          clearTimeout(autoAdvanceTimer);
+          state.currentIndex -= 1;
+          renderQuestion();
+        } else if (e.key === 'ArrowRight') {
+          nextOrReview();
+        } else if (q.type === 'attitude' && ['1', '2', '3', '4', '5'].includes(e.key)) {
+          selectAnswer(q, [2, 1, 0, -1, -2][Number(e.key) - 1]);
+        } else if (q.type === 'scenario') {
+          const upper = e.key.toUpperCase();
+          if (['A', 'B', 'C', 'D', 'E'].includes(upper)) selectAnswer(q, upper);
+          else if (['1', '2', '3', '4', '5'].includes(e.key)) selectAnswer(q, ['A', 'B', 'C', 'D', 'E'][Number(e.key) - 1]);
+        }
+      });
+
+      // 移动端左右滑动切题
+      let tx = 0, ty = 0;
+      const qCard = document.getElementById('questionCard');
+      qCard.addEventListener('touchstart', e => {
+        tx = e.changedTouches[0].clientX;
+        ty = e.changedTouches[0].clientY;
+      }, { passive: true });
+      qCard.addEventListener('touchend', e => {
+        const dx = e.changedTouches[0].clientX - tx;
+        const dy = e.changedTouches[0].clientY - ty;
+        if (Math.abs(dx) > 65 && Math.abs(dy) < 40) {
+          if (dx < 0) nextOrReview();
+          else if (state.currentIndex > 0) {
+            clearTimeout(autoAdvanceTimer);
+            state.currentIndex -= 1;
+            renderQuestion();
+          }
+        }
+      }, { passive: true });
+
+      // 视口变化重绘 D3 图表
+      let rt = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(rt);
+        rt = setTimeout(() => {
+          if (state.view === 'result' && state.lastResult) {
+            renderRadarChart(state.lastResult);
+            renderScatterPlot(state.lastResult);
+          }
+        }, 180);
+      });
+    }
+
+    // 页面加载完成后初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      refreshIntroBanner();
+      bindEvents();
+    });
+  </script>
+</body>
+</html>
